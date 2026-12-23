@@ -1,0 +1,30 @@
+const dependencySections = [
+    ['dependencies', 'dependency'],
+    ['devDependencies', 'devDependency'],
+];
+export function collectAddOnDependencies(addOn, manifest) {
+    return dependencySections.flatMap(([section, type]) => {
+        const entries = manifest[section];
+        if (!entries || typeof entries !== 'object')
+            return [];
+        return Object.entries(entries).flatMap(([name, version]) => typeof version === 'string'
+            ? [{ name, version, type, sourceId: addOn.id, sourceName: addOn.name }]
+            : []);
+    });
+}
+export function resolveAddOnDependencyVersions(contributions, unresolved, resolved) {
+    return contributions.flatMap((dep) => {
+        const section = dep.type === 'dependency' ? 'dependencies' : 'devDependencies';
+        const before = unresolved[section];
+        const after = resolved[section];
+        // Router-only output may remove a dependency. An overridden dependency
+        // retains the version its source declared.
+        if (!after || typeof after !== 'object' || !(dep.name in after))
+            return [];
+        const declared = Object.getOwnPropertyDescriptor(before ?? {}, dep.name)?.value;
+        const pinned = Object.getOwnPropertyDescriptor(after, dep.name)?.value;
+        return dep.version === declared && typeof pinned === 'string'
+            ? [{ ...dep, version: pinned }]
+            : [dep];
+    });
+}

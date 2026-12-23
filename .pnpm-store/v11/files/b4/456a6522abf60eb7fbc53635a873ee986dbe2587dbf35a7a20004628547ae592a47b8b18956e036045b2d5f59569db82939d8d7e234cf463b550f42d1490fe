@@ -1,0 +1,54 @@
+const templateRenderers = new WeakMap();
+let defaultTemplateRenderer;
+export function setDefaultTemplateRenderer(renderer) {
+    defaultTemplateRenderer = renderer;
+}
+export function registerTemplateRenderer(owner, renderer) {
+    templateRenderers.set(owner, renderer);
+}
+function getTemplateRenderer(owner) {
+    const renderer = (owner ? templateRenderers.get(owner) : undefined) ??
+        defaultTemplateRenderer;
+    if (!renderer) {
+        throw new Error('No template renderer has been registered for this manifest. Use @tanstack/create/worker with a manifest loader, or @tanstack/create/edge for the bundled manifest.');
+    }
+    return renderer;
+}
+export function render(template, data) {
+    return renderWithRenderer(getTemplateRenderer(), template, data);
+}
+export function renderForOptions(options, template, data) {
+    return renderWithRenderer(getTemplateRenderer(options.framework), template, data);
+}
+function renderWithRenderer(renderer, template, data) {
+    return renderer(template, {
+        packageManager: undefined,
+        projectName: undefined,
+        bundler: 'vite',
+        typescript: undefined,
+        tailwind: undefined,
+        blank: undefined,
+        js: undefined,
+        jsx: undefined,
+        fileRouter: undefined,
+        codeRouter: undefined,
+        routerOnly: undefined,
+        includeExamples: undefined,
+        addOnEnabled: {},
+        addOnOption: {},
+        addOns: [],
+        integrations: [],
+        routes: [],
+        getPackageManagerAddScript: () => '',
+        getPackageManagerRunScript: () => '',
+        getPackageManagerExecuteScript: () => '',
+        relativePath: () => '',
+        integrationImportContent: () => '',
+        integrationImportCode: () => '',
+        renderTemplate: () => '',
+        ignoreFile: () => {
+            throw new Error('ignoreFile');
+        },
+        ...(data ?? {}),
+    }) ?? '';
+}

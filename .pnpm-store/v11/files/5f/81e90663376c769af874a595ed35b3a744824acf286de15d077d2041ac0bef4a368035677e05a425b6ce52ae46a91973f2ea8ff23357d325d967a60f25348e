@@ -1,0 +1,144 @@
+function __escapeXML(value) {
+    if (value === undefined || value === null) {
+        return '';
+    }
+    return String(value).replace(/[&<>'"]/g, (character) => {
+        switch (character) {
+            case '&':
+                return '&amp;';
+            case '<':
+                return '&lt;';
+            case '>':
+                return '&gt;';
+            case '"':
+                return '&#34;';
+            case "'":
+                return '&#39;';
+            default:
+                return character;
+        }
+    });
+}
+export function getManifestTemplateKey(template) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < template.length; i++) {
+        hash ^= template.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return `${hash.toString(16).padStart(8, '0')}:${template.length}`;
+}
+const templateRenderers = {};
+export function hasManifestTemplate(template) {
+    return getManifestTemplateKey(template) in templateRenderers;
+}
+export function renderManifestTemplate(template, context) {
+    const key = getManifestTemplateKey(template);
+    const renderer = templateRenderers[key];
+    if (!renderer) {
+        throw new Error(`Template ${key} was not precompiled into the manifest`);
+    }
+    return renderer(context) ?? '';
+}
+export const addOn = {
+    "name": "WorkOS",
+    "description": "Enterprise SSO, SAML, and directory sync (good for B2B apps).",
+    "phase": "add-on",
+    "modes": [
+        "file-router"
+    ],
+    "type": "add-on",
+    "category": "auth",
+    "exclusive": [
+        "auth"
+    ],
+    "color": "#6363F1",
+    "priority": 160,
+    "partner": {
+        "id": "workos",
+        "tier": "silver"
+    },
+    "link": "https://workos.com",
+    "routes": [
+        {
+            "icon": "CircleUserRound",
+            "url": "/demo/workos",
+            "name": "WorkOS",
+            "path": "src/routes/demo.workos.tsx",
+            "jsName": "WorkOSDemo"
+        }
+    ],
+    "integrations": [
+        {
+            "type": "header-user",
+            "jsName": "WorkOSHeader",
+            "path": "src/components/workos-user.tsx"
+        },
+        {
+            "type": "provider",
+            "jsName": "WorkOSProvider",
+            "path": "src/integrations/workos/provider.tsx"
+        }
+    ],
+    "envVars": [
+        {
+            "name": "WORKOS_CLIENT_ID",
+            "description": "WorkOS client ID",
+            "required": true,
+            "secret": false,
+            "file": ".env.local"
+        },
+        {
+            "name": "WORKOS_API_KEY",
+            "description": "WorkOS API key",
+            "required": true,
+            "secret": true,
+            "file": ".env.local"
+        },
+        {
+            "name": "WORKOS_REDIRECT_URI",
+            "description": "AuthKit callback URL",
+            "required": true,
+            "default": "http://localhost:3000/api/auth/callback",
+            "secret": false,
+            "file": ".env.local"
+        },
+        {
+            "name": "WORKOS_COOKIE_PASSWORD",
+            "description": "Session cookie encryption password (at least 32 characters)",
+            "required": true,
+            "secret": true,
+            "file": ".env.local"
+        },
+        {
+            "name": "WORKOS_API_HOSTNAME",
+            "description": "WorkOS API hostname",
+            "required": false,
+            "default": "api.workos.com",
+            "secret": false,
+            "file": ".env.local"
+        }
+    ],
+    "id": "workos",
+    "version": "0.0.0",
+    "packageAdditions": {
+        "engines": {
+            "node": ">=22.11.0"
+        },
+        "dependencies": {
+            "@workos-inc/node": "^10.8.0",
+            "@workos/authkit-tanstack-react-start": "^0.11.0"
+        }
+    },
+    "readme": "## Setting up WorkOS\n\nThis integration uses WorkOS AuthKit's full-stack TanStack Start SDK and requires\nNode.js 22.11 or newer.\n\n1. Copy your client ID and API key from the [WorkOS dashboard](https://dashboard.workos.com/api-keys).\n2. Fill in `.env.local`:\n\n   ```bash\n   WORKOS_CLIENT_ID=client_...\n   WORKOS_API_KEY=sk_test_...\n   WORKOS_REDIRECT_URI=http://localhost:3000/api/auth/callback\n   WORKOS_COOKIE_PASSWORD=a-random-value-at-least-32-characters-long\n   WORKOS_API_HOSTNAME=api.workos.com\n   ```\n\n3. On the dashboard's [Redirects page](https://dashboard.workos.com/redirects), add\n   `http://localhost:3000/api/auth/callback` as a redirect URI and\n   `http://localhost:3000/api/auth/sign-in` as the sign-in endpoint.\n4. Start the app and visit `/demo/workos`.\n\n### What's wired up\n\n- `authkitMiddleware()` manages the encrypted server-side session in `src/start.ts`.\n- `/api/auth/callback` completes the OAuth callback.\n- `/api/auth/sign-in` initiates sign-in and supports a `returnPathname` query parameter.\n- `<AuthKitProvider>` supplies reactive auth state to the header and demo route.\n\nFor authorization in loaders and server functions, use `getAuth()` from\n`@workos/authkit-tanstack-react-start`. Keep `WORKOS_API_KEY` and\n`WORKOS_COOKIE_PASSWORD` server-only, and replace the local callback and sign-in URLs\nwith their production equivalents when deploying.\n",
+    "readmeIsEjs": false,
+    "files": {
+        "_dot_env.local.append": "# WorkOS configuration: https://dashboard.workos.com/api-keys\nWORKOS_CLIENT_ID=\nWORKOS_API_KEY=\nWORKOS_REDIRECT_URI=http://localhost:3000/api/auth/callback\n\n# Generate a random value at least 32 characters long.\nWORKOS_COOKIE_PASSWORD=\n\n# Use your custom authentication domain in production, if configured.\nWORKOS_API_HOSTNAME=api.workos.com\n",
+        "src/components/workos-user.tsx": "import { useAuth } from '@workos/authkit-tanstack-react-start/client'\n\nexport default function WorkOSUser({ large }: { large?: boolean }) {\n  const { user, loading, signOut } = useAuth()\n\n  const buttonClasses = `${\n    large ? 'px-6 py-3 text-base' : 'px-4 py-2 text-sm'\n  } demo-button`\n\n  if (loading) return null\n\n  if (user) {\n    return (\n      <div className=\"flex flex-col gap-3\">\n        <div className=\"flex items-center gap-2\">\n          {user.profilePictureUrl && (\n            <img\n              src={user.profilePictureUrl}\n              alt={`Avatar of ${user.firstName} ${user.lastName}`}\n              className=\"w-10 h-10 rounded-full\"\n            />\n          )}\n          {user.firstName} {user.lastName}\n        </div>\n        <button onClick={() => void signOut()} className={buttonClasses}>\n          Sign Out\n        </button>\n      </div>\n    )\n  }\n\n  return (\n    <a href=\"/api/auth/sign-in\" className={buttonClasses}>\n      Sign In {large && 'with AuthKit'}\n    </a>\n  )\n}\n",
+        "src/integrations/workos/provider.tsx": "import { AuthKitProvider } from '@workos/authkit-tanstack-react-start/client'\n\nexport default function AppWorkOSProvider({\n  children,\n}: {\n  children: React.ReactNode\n}) {\n  return <AuthKitProvider>{children}</AuthKitProvider>\n}\n",
+        "src/routes/api/auth/callback.tsx": "import { createFileRoute } from '@tanstack/react-router'\nimport { handleCallbackRoute } from '@workos/authkit-tanstack-react-start'\n\nexport const Route = createFileRoute('/api/auth/callback')({\n  server: {\n    handlers: {\n      GET: handleCallbackRoute(),\n    },\n  },\n})\n",
+        "src/routes/api/auth/sign-in.tsx": "import { createFileRoute } from '@tanstack/react-router'\nimport { getSignInUrl } from '@workos/authkit-tanstack-react-start'\n\nexport const Route = createFileRoute('/api/auth/sign-in')({\n  server: {\n    handlers: {\n      GET: async ({ request }) => {\n        const returnPathname = new URL(request.url).searchParams.get(\n          'returnPathname',\n        )\n        const url = await getSignInUrl(\n          returnPathname ? { data: { returnPathname } } : undefined,\n        )\n\n        return new Response(null, {\n          status: 307,\n          headers: { Location: url },\n        })\n      },\n    },\n  },\n})\n",
+        "src/routes/demo/workos.tsx": "import { createFileRoute } from '@tanstack/react-router'\nimport { useAuth } from '@workos/authkit-tanstack-react-start/client'\n\nexport const Route = createFileRoute('/demo/workos')({\n  component: App,\n})\n\nfunction App() {\n  const { user, loading, signOut } = useAuth()\n\n  if (loading) {\n    return (\n      <main className=\"demo-page demo-center\">\n        <section className=\"demo-panel w-full max-w-md\">\n          <p className=\"demo-muted text-center\">Loading...</p>\n        </section>\n      </main>\n    )\n  }\n\n  if (user) {\n    return (\n      <main className=\"demo-page demo-center\">\n        <section className=\"demo-panel w-full max-w-md\">\n          <p className=\"island-kicker mb-2 text-center\">WorkOS</p>\n          <h1 className=\"demo-title mb-6 text-center\">User Profile</h1>\n\n          <div className=\"space-y-6\">\n            {user.profilePictureUrl && (\n              <div className=\"flex justify-center\">\n                <img\n                  src={user.profilePictureUrl}\n                  alt={`Avatar of ${user.firstName} ${user.lastName}`}\n                  className=\"h-24 w-24 rounded-full border border-[var(--line)] shadow-lg\"\n                />\n              </div>\n            )}\n\n            <div className=\"space-y-4\">\n              <div className=\"demo-list-item\">\n                <label className=\"demo-muted block text-sm font-medium mb-1\">\n                  First Name\n                </label>\n                <p className=\"text-lg\">{user.firstName || 'N/A'}</p>\n              </div>\n\n              <div className=\"demo-list-item\">\n                <label className=\"demo-muted block text-sm font-medium mb-1\">\n                  Last Name\n                </label>\n                <p className=\"text-lg\">{user.lastName || 'N/A'}</p>\n              </div>\n\n              <div className=\"demo-list-item\">\n                <label className=\"demo-muted block text-sm font-medium mb-1\">\n                  Email\n                </label>\n                <p className=\"break-all text-lg\">{user.email || 'N/A'}</p>\n              </div>\n\n              <div className=\"demo-list-item\">\n                <label className=\"demo-muted block text-sm font-medium mb-1\">\n                  User ID\n                </label>\n                <p className=\"demo-muted break-all font-mono text-sm\">\n                  {user.id || 'N/A'}\n                </p>\n              </div>\n            </div>\n\n            <button\n              onClick={() => void signOut()}\n              className=\"demo-button w-full\"\n            >\n              Sign Out\n            </button>\n          </div>\n        </section>\n      </main>\n    )\n  }\n\n  return (\n    <main className=\"demo-page demo-center\">\n      <section className=\"demo-panel w-full max-w-md\">\n        <p className=\"island-kicker mb-2 text-center\">WorkOS</p>\n        <h1 className=\"demo-title mb-6 text-center\">WorkOS Authentication</h1>\n        <p className=\"demo-muted text-center mb-6\">\n          Sign in to view your profile information\n        </p>\n        <a\n          href=\"/api/auth/sign-in?returnPathname=/demo/workos\"\n          className=\"demo-button w-full\"\n        >\n          Sign In with AuthKit\n        </a>\n      </section>\n    </main>\n  )\n}\n"
+    },
+    "deletedFiles": [],
+    "smallLogo": "<svg width=\"32\" height=\"32\" viewBox=\"0 0 242 242\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n<path d=\"M1 120.999C1 125.559 2.2 130.119 4.52 134.039L46.5999 206.919C50.9199 214.359 57.4799 220.44 65.6399 223.16C81.7199 228.52 98.3599 221.64 106.28 207.88L116.44 190.279L76.3599 120.999L128.84 30.04C131.88 24.76 135.96 20.44 140.76 17H75.4799C64.0399 17 53.4799 23.08 47.7999 33L4.52 107.96C2.2 111.88 1 116.439 1 120.999Z\" fill=\"#FFFFFF\"/>\n<path d=\"M241 120.999C241 116.439 239.8 111.879 237.48 107.959L194.84 34.1192C186.92 20.4392 170.28 13.5592 154.2 18.8392C146.04 21.5592 139.48 27.6392 135.16 35.0792L125.56 51.6392L165.64 120.999L113.16 211.958C110.12 217.158 106.04 221.558 101.24 224.998H166.52C177.96 224.998 188.52 218.918 194.2 208.998L237.48 134.039C239.8 130.119 241 125.559 241 120.999Z\" fill=\"#FFFFFF\"/>\n</svg>\n"
+};

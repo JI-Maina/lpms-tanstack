@@ -1,0 +1,114 @@
+function __escapeXML(value) {
+    if (value === undefined || value === null) {
+        return '';
+    }
+    return String(value).replace(/[&<>'"]/g, (character) => {
+        switch (character) {
+            case '&':
+                return '&amp;';
+            case '<':
+                return '&lt;';
+            case '>':
+                return '&gt;';
+            case '"':
+                return '&#34;';
+            case "'":
+                return '&#39;';
+            default:
+                return character;
+        }
+    });
+}
+export function getManifestTemplateKey(template) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < template.length; i++) {
+        hash ^= template.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return `${hash.toString(16).padStart(8, '0')}:${template.length}`;
+}
+const templateRenderers = {};
+export function hasManifestTemplate(template) {
+    return getManifestTemplateKey(template) in templateRenderers;
+}
+export function renderManifestTemplate(template, context) {
+    const key = getManifestTemplateKey(template);
+    const renderer = templateRenderers[key];
+    if (!renderer) {
+        throw new Error(`Template ${key} was not precompiled into the manifest`);
+    }
+    return renderer(context) ?? '';
+}
+export const addOn = {
+    "name": "Clerk",
+    "description": "Hosted user accounts with prebuilt sign-in UI and social providers (managed).",
+    "phase": "add-on",
+    "modes": [
+        "file-router"
+    ],
+    "type": "add-on",
+    "category": "auth",
+    "exclusive": [
+        "auth"
+    ],
+    "color": "#6C47FF",
+    "priority": 150,
+    "partner": {
+        "id": "clerk",
+        "tier": "silver"
+    },
+    "link": "https://clerk.com",
+    "routes": [
+        {
+            "url": "/demo/clerk",
+            "name": "Clerk",
+            "path": "src/routes/demo.clerk.tsx",
+            "jsName": "ClerkDemo"
+        }
+    ],
+    "integrations": [
+        {
+            "type": "header-user",
+            "jsName": "ClerkHeader",
+            "path": "src/integrations/clerk/header-user.tsx"
+        },
+        {
+            "type": "provider",
+            "jsName": "ClerkProvider",
+            "path": "src/integrations/clerk/provider.tsx"
+        }
+    ],
+    "envVars": [
+        {
+            "name": "VITE_CLERK_PUBLISHABLE_KEY",
+            "description": "Clerk publishable key",
+            "required": true,
+            "secret": false,
+            "file": ".env.local"
+        },
+        {
+            "name": "CLERK_SECRET_KEY",
+            "description": "Clerk secret key",
+            "required": true,
+            "secret": true,
+            "file": ".env.local"
+        }
+    ],
+    "id": "clerk",
+    "version": "0.0.0",
+    "packageAdditions": {
+        "dependencies": {
+            "@clerk/tanstack-react-start": "^1.4.21"
+        }
+    },
+    "readme": "## Setting up Clerk\n\n1. Create an application in the [Clerk dashboard](https://dashboard.clerk.com).\n2. Copy its publishable and secret keys into `.env.local`:\n\n   ```bash\n   VITE_CLERK_PUBLISHABLE_KEY=pk_test_...\n   CLERK_SECRET_KEY=sk_test_...\n   ```\n\n3. Start the app and visit `/demo/clerk`.\n\n### What's wired up\n\n- `clerkMiddleware()` authenticates each server request from `src/start.ts`.\n- `<ClerkProvider>` supplies auth state throughout the app.\n- `<SignInButton>` and `<UserButton>` in the header respond to the session.\n- `/demo/clerk` shows Clerk's prebuilt sign-in UI and signed-in user data.\n\n### Protecting a route\n\nUse `auth()` in a loader or server function when authorization must happen on the\nserver:\n\n```tsx\nimport { createFileRoute, redirect } from '@tanstack/react-router'\nimport { createServerFn } from '@tanstack/react-start'\nimport { auth } from '@clerk/tanstack-react-start/server'\n\nconst getAuth = createServerFn({ method: 'GET' }).handler(async () => {\n  const { userId } = await auth()\n  return { userId }\n})\n\nexport const Route = createFileRoute('/dashboard')({\n  beforeLoad: async () => {\n    const { userId } = await getAuth()\n    if (!userId) throw redirect({ to: '/' })\n  },\n})\n```\n\n`<Show when=\"signed-in\">` remains useful for presentation, but server-side checks\nare the security boundary. See Clerk's [TanStack Start docs](https://clerk.com/docs/tanstack-react-start/getting-started/quickstart).\n\n### Production checklist\n\n- Set both keys in the production environment; never expose `CLERK_SECRET_KEY`.\n- Use production keys from a dedicated production Clerk instance.\n- Configure the production domain and any social connections in the Clerk dashboard.\n",
+    "readmeIsEjs": false,
+    "files": {
+        "_dot_env.local.append": "# Clerk configuration: https://dashboard.clerk.com/last-active?path=api-keys\nVITE_CLERK_PUBLISHABLE_KEY=\nCLERK_SECRET_KEY=\n",
+        "src/integrations/clerk/header-user.tsx": "import { Show, SignInButton, UserButton } from '@clerk/tanstack-react-start'\n\nexport default function HeaderUser() {\n  return (\n    <>\n      <Show when=\"signed-in\">\n        <UserButton />\n      </Show>\n      <Show when=\"signed-out\">\n        <SignInButton />\n      </Show>\n    </>\n  )\n}\n",
+        "src/integrations/clerk/provider.tsx": "import { ClerkProvider } from '@clerk/tanstack-react-start'\n\nexport default function AppClerkProvider({\n  children,\n}: {\n  children: React.ReactNode\n}) {\n  return <ClerkProvider>{children}</ClerkProvider>\n}\n",
+        "src/routes/demo/clerk.tsx": "import { createFileRoute } from '@tanstack/react-router'\nimport { Show, SignIn, useUser } from '@clerk/tanstack-react-start'\n\nexport const Route = createFileRoute('/demo/clerk')({\n  component: ClerkDemo,\n})\n\nfunction ClerkDemo() {\n  return (\n    <main className=\"demo-page demo-center\">\n      <section className=\"demo-panel w-full max-w-md space-y-6\">\n        <Show when=\"signed-out\">\n          <div className=\"space-y-1.5\">\n            <p className=\"island-kicker mb-2\">Clerk</p>\n            <h1 className=\"demo-title\">Sign in to continue</h1>\n            <p className=\"demo-muted text-sm\">\n              Clerk renders the sign-in UI, manages sessions, and handles social\n              providers for you.\n            </p>\n          </div>\n          <div className=\"flex justify-center pt-2\">\n            <SignIn routing=\"hash\" />\n          </div>\n          <p className=\"demo-muted text-center text-xs\">\n            Built with{' '}\n            <a\n              href=\"https://clerk.com\"\n              target=\"_blank\"\n              rel=\"noopener noreferrer\"\n              className=\"font-medium\"\n            >\n              CLERK\n            </a>\n            .\n          </p>\n        </Show>\n\n        <Show when=\"signed-in\">\n          <SignedInGreeting />\n        </Show>\n      </section>\n    </main>\n  )\n}\n\nfunction SignedInGreeting() {\n  const { user } = useUser()\n  if (!user) return null\n\n  const email = user.primaryEmailAddress?.emailAddress\n  const initial = (user.firstName || email || 'U').charAt(0).toUpperCase()\n\n  return (\n    <div className=\"space-y-6\">\n      <div className=\"space-y-1.5\">\n        <p className=\"island-kicker mb-2\">Clerk</p>\n        <h1 className=\"demo-title\">Welcome back</h1>\n        <p className=\"demo-muted text-sm\">You're signed in as {email}</p>\n      </div>\n\n      <div className=\"flex items-center gap-3\">\n        {user.imageUrl ? (\n          <img src={user.imageUrl} alt=\"\" className=\"h-10 w-10 rounded-full\" />\n        ) : (\n          <div className=\"h-10 w-10 bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center rounded-full\">\n            <span className=\"text-sm font-medium text-neutral-600 dark:text-neutral-400\">\n              {initial}\n            </span>\n          </div>\n        )}\n        <div className=\"flex-1 min-w-0\">\n          <p className=\"text-sm font-medium truncate\">\n            {user.firstName} {user.lastName}\n          </p>\n          <p className=\"text-xs text-neutral-500 dark:text-neutral-400 truncate\">\n            {email}\n          </p>\n        </div>\n      </div>\n\n      <p className=\"demo-muted text-center text-xs\">\n        Manage your account from the avatar in the header. Built with{' '}\n        <a\n          href=\"https://clerk.com\"\n          target=\"_blank\"\n          rel=\"noopener noreferrer\"\n          className=\"font-medium\"\n        >\n          CLERK\n        </a>\n        .\n      </p>\n    </div>\n  )\n}\n"
+    },
+    "deletedFiles": [],
+    "smallLogo": "<svg width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n<ellipse cx=\"16.0003\" cy=\"16\" rx=\"4.99998\" ry=\"5\" fill=\"#9785FF\" style=\"fill:#9785FF;fill:color(display-p3 0.5922 0.5216 1.0000);fill-opacity:1;\"/>\n<path d=\"M25.0091 27.8382C25.4345 28.2636 25.3918 28.9679 24.8919 29.3027C22.3488 31.0062 19.2899 31.9997 15.9991 31.9997C12.7082 31.9997 9.64935 31.0062 7.10616 29.3027C6.60633 28.9679 6.56361 28.2636 6.98901 27.8382L10.6429 24.1843C10.9732 23.854 11.4855 23.8019 11.9012 24.0148C13.1303 24.6445 14.5232 24.9997 15.9991 24.9997C17.4749 24.9997 18.8678 24.6445 20.0969 24.0148C20.5126 23.8019 21.0249 23.854 21.3552 24.1843L25.0091 27.8382Z\" fill=\"#9785FF\" style=\"fill:#9785FF;fill:color(display-p3 0.5922 0.5216 1.0000);fill-opacity:1;\"/>\n<path opacity=\"0.6\" d=\"M24.8928 2.697C25.3926 3.0318 25.4353 3.73609 25.0099 4.16149L21.356 7.81544C21.0258 8.14569 20.5134 8.19785 20.0978 7.98491C18.8687 7.35525 17.4758 7 15.9999 7C11.0294 7 6.99997 11.0294 6.99997 16C6.99997 17.4759 7.35522 18.8688 7.98488 20.0979C8.19782 20.5136 8.14565 21.0259 7.81541 21.3561L4.16147 25.0101C3.73607 25.4355 3.03178 25.3927 2.69698 24.8929C0.993522 22.3497 0 19.2909 0 16C0 7.16344 7.16341 0 15.9999 0C19.2908 0 22.3496 0.993529 24.8928 2.697Z\" fill=\"#9785FF\" style=\"fill:#9785FF;fill:color(display-p3 0.5922 0.5216 1.0000);fill-opacity:1;\"/>\n</svg>\n"
+};

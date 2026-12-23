@@ -1,0 +1,3 @@
+import type { AddOn, Options } from './types.js';
+export declare function mergePackageJSON(packageJSON: Record<string, unknown>, overlayPackageJSON?: Record<string, unknown>): Record<string, unknown>;
+export declare function createPackageJSON(options: Options, onAddOnPackage?: (addOn: AddOn, manifest: Record<string, unknown>) => void): Record<string, unknown>;

@@ -1,0 +1,74 @@
+import { isAbsolute, relative, resolve, sep } from "node:path";
+import { closeSync, existsSync, fstatSync, lstatSync, openSync, readFileSync, readSync, readdirSync, realpathSync } from "node:fs";
+// src/shared/fs-identity.ts
+const nodeReadFs = {
+	existsSync,
+	lstatSync,
+	readFileSync,
+	readdirSync,
+	realpathSync,
+	openSync,
+	readSync,
+	closeSync,
+	fstatSync
+};
+function resolveRealRoot(path) {
+	const resolved = resolve(path);
+	try {
+		return realpathSync.native(resolved);
+	} catch {
+		return resolved;
+	}
+}
+function createFsIdentityCache(getFs) {
+	const cache = /* @__PURE__ */ new Map();
+	const getIdentity = ((path) => {
+		const resolved = resolve(path);
+		const cached = cache.get(resolved);
+		if (cached) return cached;
+		const fs = getFs();
+		let identity;
+		try {
+			identity = fs.lstatSync(resolved).isSymbolicLink() ? fs.realpathSync(resolved) : resolved;
+		} catch {
+			identity = resolved;
+		}
+		cache.set(resolved, identity);
+		return identity;
+	});
+	getIdentity.prime = (realPath) => {
+		const resolved = resolve(realPath);
+		if (!cache.has(resolved)) cache.set(resolved, resolved);
+	};
+	return getIdentity;
+}
+// src/shared/paths.ts
+function isWithinOrEqual(path, parentDir) {
+	const rel = relative(parentDir, path);
+	return rel === "" || rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+function toPosixPath(p) {
+	return p.split(sep).join("/");
+}
+/**
+* Check whether a skill path belongs to the default skill discovery tree.
+*
+* Hidden directories and node_modules are excluded from default discovery,
+* while explicitly declared or custom-root skills can still be handled by
+* their respective discovery paths.
+*/
+function isDefaultSkillPath(path) {
+	return !path.split("/").some((part) => part.startsWith(".") || part === "node_modules");
+}
+/**
+* Strip the Windows extended-length prefix that `readlink` can report for
+* junction targets. `\\?\C:\dir` becomes `C:\dir`; `\\?\UNC\server\share`
+* becomes `\\server\share` so the UNC root stays absolute. Other targets,
+* including relative POSIX links, are returned unchanged.
+*/
+function normalizeReadlinkTarget(target) {
+	if (target.startsWith("\\\\?\\UNC\\")) return `\\\\${target.slice(8)}`;
+	if (target.startsWith("\\\\?\\")) return target.slice(4);
+	return target;
+}
+export { createFsIdentityCache as a, toPosixPath as i, isWithinOrEqual as n, nodeReadFs as o, normalizeReadlinkTarget as r, resolveRealRoot as s, isDefaultSkillPath as t };

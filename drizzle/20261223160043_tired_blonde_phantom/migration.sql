@@ -1,0 +1,1 @@
+ALTER TABLE "property" ADD COLUMN "name" text NOT NULL;

@@ -1,0 +1,94 @@
+import { o as projectPath } from "./project-CFgpmgAb.mjs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+// src/maintainer/files.ts
+function writeChanges(root, changes) {
+	for (const change of changes) {
+		projectPath(root, relative(root, change.path).replaceAll("\\", "/"));
+		if ((existsSync(change.path) ? readFileSync(change.path, "utf8") : null) !== change.source) throw new Error(`File changed during maintainer operation: ${change.path}. Run the command again.`);
+	}
+	const pending = [];
+	try {
+		for (const { path, source, content } of changes) {
+			if (content === source) continue;
+			mkdirSync(dirname(path), { recursive: true });
+			const temporary = `${path}.${randomUUID()}.tmp`;
+			pending.push({
+				temporary,
+				path
+			});
+			writeFileSync(temporary, content, {
+				flag: "wx",
+				mode: source === null ? 420 : statSync(path).mode
+			});
+		}
+		for (const { temporary, path } of pending) renameSync(temporary, path);
+	} finally {
+		for (const { temporary } of pending) rmSync(temporary, { force: true });
+	}
+}
+function readLockOwner(path) {
+	try {
+		return readFileSync(path, "utf8").trim() || "no owner recorded";
+	} catch (error) {
+		if (error.code === "ENOENT") return void 0;
+		throw error;
+	}
+}
+function acquireLock(path) {
+	for (let attempt = 1;; attempt++) try {
+		return openSync(path, "wx");
+	} catch (error) {
+		if (error.code !== "EEXIST") throw error;
+		const owner = readLockOwner(path);
+		if (owner === void 0 && attempt === 1) continue;
+		throw new Error(`Another maintainer command holds .intent/maintainer.lock (${owner ?? "no owner recorded"}). Wait for it to finish; remove the lock only after confirming that process has stopped.`);
+	}
+}
+async function withMaintainerLock(root, action) {
+	const path = projectPath(root, ".intent/maintainer.lock");
+	mkdirSync(dirname(path), { recursive: true });
+	const fd = acquireLock(path);
+	try {
+		const started = (/* @__PURE__ */ new Date()).toISOString();
+		writeSync(fd, `pid ${process.pid}, started ${started}\n`);
+		await action();
+	} finally {
+		closeSync(fd);
+		rmSync(path);
+	}
+}
+// src/shared/write-path.ts
+function repositoryWritePath(root, path, canonicalRoot = realpathSync(root)) {
+	const check = (base, target) => {
+		const local = relative(base, target);
+		if (isAbsolute(local) || local.split(sep).some((part) => {
+			const lowerCasedPart = part.toLowerCase();
+			return [
+				"..",
+				".git",
+				"node_modules"
+			].includes(lowerCasedPart);
+		})) throw new Error(`Unsafe repository write path: ${path}`);
+		return local;
+	};
+	const local = check(resolve(root), resolve(path));
+	let current = canonicalRoot;
+	for (const part of local.split(sep)) {
+		current = join(current, part);
+		let link;
+		try {
+			link = lstatSync(current).isSymbolicLink();
+		} catch (error) {
+			if (error.code !== "ENOENT") throw error;
+			continue;
+		}
+		if (link) {
+			current = realpathSync(current);
+			check(canonicalRoot, current);
+		}
+	}
+	return join(root, check(canonicalRoot, current));
+}
+export { withMaintainerLock as n, writeChanges as r, repositoryWritePath as t };

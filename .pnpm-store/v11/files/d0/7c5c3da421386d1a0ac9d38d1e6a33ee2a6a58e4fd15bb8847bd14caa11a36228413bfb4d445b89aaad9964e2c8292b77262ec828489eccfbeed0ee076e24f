@@ -1,0 +1,959 @@
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { n as L } from "./dist-C-lgt26O.mjs";
+import { o as resolveWorkspacePackages, t as resolveProjectContext } from "./project-context-CbhdV_k3.mjs";
+import { t as createIntentFsCache } from "./fs-cache-SVsmCAwk.mjs";
+import { t as detectIntentRunner } from "./package-manager-DKey1hR6.mjs";
+import { existsSync, readFileSync } from "node:fs";
+import { c as isSeq, r as stringify } from "./browser-UrGN7Jk0.mjs";
+import { t as parseFrontmatter } from "./frontmatter-CYN1FPyA.mjs";
+import { n as isRecord, t as errorMessage } from "./guards-DQYBd2UB.mjs";
+import { n as withMaintainerLock, r as writeChanges } from "./write-path-ByF4HgGq.mjs";
+import { _ as skillNeedsAuthoring, a as planSetupRecords, c as readSkillFrontmatter, d as resolveMaintainerProject, f as runGit, g as skillNamePattern, h as skillName, i as isMapEntryFor, m as skillKey, n as createSkillFileCache, o as projectPath, p as skillEntries, r as isActive, s as readRecord, t as authoringMarker, u as recordPath, v as skillPath } from "./project-CFgpmgAb.mjs";
+import { a as modify, o as parse$1, t as applyEdits } from "./main-BlGDbUFg.mjs";
+import { a as reviewIgnorePatterns, r as recordPendingReview, t as createReview } from "./review-CqmpzXm_.mjs";
+import { t as isDefaultSkillPath } from "./paths-DHxgmy6K.mjs";
+import { t as planSetupGithubActions } from "./setup-EIuVSYJn.mjs";
+import { t as fail } from "./cli-error-Dm65Anzs.mjs";
+import { a as planIntentSkillsBlock, r as buildMaintainerGuidanceBlock } from "./guidance-S1ONP7p7.mjs";
+import { t as maintainerActions } from "./maintainer-help-CkJ3xw6a.mjs";
+import { n as appendGithubSummary, s as getMetaDir } from "./support-D5Qt31hf.mjs";
+// src/maintainer/add.ts
+function stringList(value, label) {
+	if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || !item.trim())) throw new Error(`${label} must be an array of non-empty strings.`);
+	return [...new Set(value)];
+}
+function addSkill(project, name, options) {
+	const plan = planAddSkills(project, [{
+		name,
+		options
+	}]);
+	writeChanges(project.root, plan.changes);
+	return {
+		path: plan.paths[0],
+		files: plan.changes.map((change) => relative(project.root, change.path).replaceAll("\\", "/"))
+	};
+}
+function planAddSkills(project, additions, initialChanges = [], onInvalid, fsCache = createIntentFsCache(), checked = /* @__PURE__ */ new Set()) {
+	const changes = [...initialChanges];
+	const tree = readRecord(project, "skill_tree.yaml", changes, checked);
+	const entries = skillEntries(project, tree, checked);
+	const registered = /* @__PURE__ */ new Map();
+	const slugs = [];
+	for (const entry of entries) {
+		const slug = skillName(entry);
+		const key = skillKey(entry.package, slug);
+		registered.set(key, entry);
+		slugs.push(slug);
+	}
+	const registeredPaths = new Set(entries.map((entry) => skillPath(project, entry, checked)));
+	const map = readRecord(project, "domain_map.yaml", changes, checked);
+	const mapSkills = map.document.toJS().skills;
+	const specPath = recordPath(project, "skill_spec.md", checked);
+	const specChange = changes.find((change) => change.path === specPath);
+	const spec = existsSync(specPath) ? readFileSync(specPath, "utf8") : null;
+	let nextSpec = specChange?.content ?? spec;
+	if (nextSpec === null) throw new Error("Missing skill_spec.md. Run intent maintainer setup.");
+	const packages = /* @__PURE__ */ new Map();
+	const paths = [];
+	for (const [index, { name, options, frontmatter }] of additions.entries()) {
+		let addition;
+		try {
+			addition = prepareAddition(project, name, options, registered, registeredPaths, packages, fsCache, checked, frontmatter);
+		} catch (error) {
+			if (!onInvalid) throw error;
+			onInvalid(index, error);
+			continue;
+		}
+		const { entry, path, packageDir, manifestName, tasks, change } = addition;
+		if (change) changes.push(change);
+		const first = [...registered.values()].find((other) => skillName(other) === entry.name);
+		const legacyRow = mapSkills.findIndex((skill) => isRecord(skill) && skill.slug === entry.name && !Array.isArray(skill.packages));
+		if (first?.package && legacyRow !== -1) {
+			const firstRoot = projectPath(project.root, first.package, checked);
+			const firstName = fsCache.readPackageJsonResult(firstRoot).packageJson?.name;
+			if (typeof firstName === "string" && firstName) {
+				map.document.setIn([
+					"skills",
+					legacyRow,
+					"packages"
+				], [firstName]);
+				const row = mapSkills[legacyRow];
+				if (isRecord(row)) row.packages = [firstName];
+			}
+		}
+		const key = skillKey(packageDir, entry.name);
+		registered.set(key, entry);
+		registeredPaths.add(path);
+		appendSkill(tree.document, entry);
+		const owner = {
+			slug: entry.name,
+			packageDir,
+			packageName: manifestName,
+			shared: slugs.includes(entry.name)
+		};
+		slugs.push(entry.name);
+		if (!mapSkills.some((skill) => isMapEntryFor(skill, owner))) {
+			const mapEntry = {
+				name,
+				slug: name,
+				domain: options.domain,
+				description: entry.purpose ?? entry.description,
+				packages: packageDir ? [manifestName] : void 0,
+				tasks,
+				covers: []
+			};
+			appendSkill(map.document, mapEntry);
+			mapSkills.push(mapEntry);
+		}
+		nextSpec = `${nextSpec.trimEnd()}\n\n- Registered \`${name}\` in \`${packageDir ?? "."}\` (domain \`${options.domain}\`).${tasks.length ? ` Developer tasks: ${tasks.join("; ")}.` : ""} ${tasks.length ? "Decisions and checks" : "Task coverage, decisions, and checks"} still need to be recorded.\n`;
+		paths.push(join(packageDir ?? "", entry.path).replaceAll("\\", "/"));
+	}
+	if (paths.length) changes.push({
+		path: tree.path,
+		source: tree.source,
+		content: tree.document.toString()
+	}, {
+		path: map.path,
+		source: map.source,
+		content: map.document.toString()
+	}, {
+		path: specPath,
+		source: spec,
+		content: nextSpec
+	});
+	return {
+		changes: [...new Map(changes.map((change) => [change.path, change])).values()],
+		paths
+	};
+}
+function appendSkill(document, skill) {
+	const skills = document.get("skills");
+	if (isSeq(skills)) skills.flow = false;
+	document.addIn(["skills"], skill);
+}
+function prepareAddition(project, name, options, registered, registeredPaths, packages, fsCache, checked, existingFrontmatter) {
+	if (!name || name.length > 64 || !skillNamePattern.test(name)) throw new Error("Choose a skill name of at most 64 lowercase letters, numbers, and hyphens.");
+	if (!options.domain?.trim()) throw new Error("Choose the task domain with --domain <slug>.");
+	const packageDir = options.package === "." ? void 0 : options.package;
+	const key = skillKey(packageDir, name);
+	const existing = registered.get(key);
+	if (existing && !isActive(existing)) throw new Error(`Skill ${name} is registered with status ${String(existing.status)}. To make it active, delete that status from its entry in ${project.artifacts}/skill_tree.yaml, then run intent maintainer sync.`);
+	if (existing) throw new Error(`Skill ${name} is already registered. Edit its SKILL.md, then run intent maintainer sync.`);
+	const entry = {
+		name,
+		slug: name,
+		domain: options.domain,
+		package: packageDir,
+		path: options.path ?? `skills/${name}/SKILL.md`
+	};
+	const path = skillPath(project, entry, checked);
+	if (basename(dirname(path)) !== name) throw new Error("The skill name must match its parent directory.");
+	if (registeredPaths.has(path)) throw new Error(`Skill path is already registered: ${entry.path}`);
+	let pkg = packages.get(packageDir ?? "");
+	if (!pkg) {
+		const packageRoot = packageDir ? projectPath(project.root, packageDir, checked) : project.root;
+		projectPath(project.root, packageDir ? `${packageDir}/package.json` : "package.json", checked);
+		const { packageJson: manifest, error } = fsCache.readPackageJsonResult(packageRoot);
+		if (!manifest) throw error ?? /* @__PURE__ */ new Error(`Invalid package.json: ${packageRoot}`);
+		if (packageDir && (typeof manifest.name !== "string" || !manifest.name)) throw new Error(`${packageDir}/package.json needs a "name" before a skill can be registered for that package.`);
+		pkg = {
+			packageRoot,
+			manifestName: manifest.name
+		};
+		packages.set(packageDir ?? "", pkg);
+	}
+	if (resolveProjectContext({
+		cwd: project.root,
+		targetPath: path,
+		fsCache
+	}).packageRoot !== pkg.packageRoot) throw new Error("The skill path must belong to the selected package.");
+	let change;
+	let frontmatter;
+	if (existingFrontmatter !== void 0 || existsSync(path)) {
+		if (options.description || options.source || options.requires) throw new Error("To register an existing skill, supply its --path and --domain; edit its frontmatter directly before running sync.");
+		const parsed = existingFrontmatter ?? parseFrontmatter(path);
+		if (!isRecord(parsed) || parsed.name !== name) throw new Error("Existing skill has invalid frontmatter or a different name.");
+		frontmatter = parsed;
+	} else {
+		if (!options.description?.trim()) throw new Error("A new skill needs --description <activation text>.");
+		const sources = stringList(options.source === void 0 ? [] : [options.source].flat(), "sources");
+		if (!sources.length) throw new Error("A new skill needs at least one --source <path>.");
+		frontmatter = {
+			name,
+			description: options.description,
+			metadata: { library: pkg.manifestName },
+			sources,
+			...options.requires ? { requires: stringList([options.requires].flat(), "requires") } : {}
+		};
+		change = {
+			path,
+			source: null,
+			content: `---\n${stringify(frontmatter)}---\n\n${authoringMarker}\n\nWrite the task procedure, working examples, source-backed pitfalls, and completion checks. Add metadata.purpose in your own words. Remove the authoring marker after writing and checking the guidance.\n`
+		};
+	}
+	if (typeof frontmatter.description !== "string" || !frontmatter.description.trim()) throw new Error("A skill needs a non-empty description.");
+	entry.description = frontmatter.description;
+	entry.sources = stringList(frontmatter.sources ?? [], "sources");
+	entry.requires = stringList(frontmatter.requires ?? [], "requires");
+	if (isRecord(frontmatter.metadata) && typeof frontmatter.metadata.purpose === "string") entry.purpose = frontmatter.metadata.purpose;
+	const tasks = stringList(options.task === void 0 ? [] : [options.task].flat(), "tasks");
+	return {
+		entry,
+		path,
+		packageDir,
+		manifestName: pkg.manifestName,
+		tasks,
+		change
+	};
+}
+// src/maintainer/distribution.ts
+const repositoryPattern = /^[a-zA-Z0-9][a-zA-Z0-9-]*\/[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
+function assertDistribution(value) {
+	if (!isRecord(value) || !["repo", "none"].includes(String(value.mode))) throw new Error("skill_tree.yaml distribution.mode must be repo or none.");
+	if (value.mode === "repo" || value.name !== void 0) {
+		if (typeof value.repository !== "string" || !repositoryPattern.test(value.repository) || typeof value.name !== "string" || !skillNamePattern.test(value.name)) throw new Error("Repository distribution requires an owner/repo repository and a kebab-case plugin name.");
+		if (!stringList(value.skills, "distribution.skills").length) throw new Error("Choose at least one distribution skill.");
+	}
+}
+function readDistribution(tree) {
+	const value = tree.document.toJS().distribution;
+	if (value === void 0) return void 0;
+	assertDistribution(value);
+	return value;
+}
+function readJson(path, source = readFileSync(path, "utf8")) {
+	let value;
+	try {
+		value = JSON.parse(source);
+	} catch (error) {
+		throw new Error(`Invalid JSON in ${path}: ${errorMessage(error)}`);
+	}
+	if (!isRecord(value)) throw new Error(`Expected a JSON object: ${path}`);
+	return value;
+}
+function githubRepository(declared) {
+	if (isRecord(declared)) return githubRepository(declared.url);
+	if (typeof declared !== "string") return "";
+	let path = declared;
+	if (declared.startsWith("git@github.com:")) path = declared.slice(15);
+	else if (declared.includes("://")) {
+		if (!URL.canParse(declared)) return "";
+		const url = new URL(declared);
+		if (url.hostname !== "github.com") return "";
+		path = url.pathname.slice(1);
+	} else if (declared.startsWith("github:")) path = declared.slice(7);
+	return path.match(/^([^/:\s]+\/[^/:\s]+?)(?:\.git)?\/?$/)?.[1] ?? "";
+}
+function inferDistributionRepository(project) {
+	return githubRepository(readJson(projectPath(project.root, "package.json")).repository);
+}
+function planDistributionChoice(project, options, changes) {
+	if (!options.distribution) {
+		if (options.repository || options.pluginName || options.skill) throw new Error("Use --distribution repo when choosing repository skills.");
+		return;
+	}
+	if (!["repo", "none"].includes(options.distribution)) throw new Error("--distribution must be repo or none.");
+	const tree = readRecord(project, "skill_tree.yaml", changes);
+	const previous = readDistribution(tree);
+	let distribution;
+	if (options.distribution === "none") {
+		if (options.repository || options.pluginName || options.skill) throw new Error("--distribution none does not take repository, plugin-name, or skill options.");
+		distribution = {
+			...previous,
+			mode: "none"
+		};
+	} else {
+		const repository = options.repository ?? previous?.repository ?? inferDistributionRepository(project);
+		const missing = [];
+		if (!repositoryPattern.test(repository)) missing.push("a GitHub repository with --repository <owner/repo>");
+		const existingManifest = projectPath(project.root, ".claude-plugin/plugin.json");
+		const existingName = existsSync(existingManifest) ? readJson(existingManifest).name : void 0;
+		const name = options.pluginName ?? previous?.name ?? (typeof existingName === "string" ? existingName : repository.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-$/, ""));
+		if (!skillNamePattern.test(name)) missing.push("a kebab-case name with --plugin-name <name>");
+		if (previous?.name && previous.name !== name) throw new Error(`Keep the existing plugin name ${previous.name}; renaming a published plugin requires a separate migration.`);
+		const skills = options.skill ? stringList([options.skill].flat(), "--skill") : previous?.skills ?? [];
+		if (!skills.length) missing.push("the public skills with --skill <name> (repeat for multiple skills)");
+		if (missing.length) throw new Error(`Repository distribution needs: ${missing.join("; ")}.`);
+		const entries = skillEntries(project, tree);
+		for (const selected of skills) exportedSkill(project, entries, skills, selected);
+		distribution = {
+			mode: "repo",
+			repository,
+			name,
+			skills
+		};
+	}
+	if (JSON.stringify(previous) === JSON.stringify(distribution)) return;
+	tree.document.set("distribution", distribution);
+	return {
+		path: tree.path,
+		source: tree.source,
+		content: tree.document.toString()
+	};
+}
+function distributionEntry(entries, name) {
+	const matches = entries.filter((skill) => (skill.slug ?? skill.name) === name);
+	if (matches.length > 1) throw new Error(`Distribution skill ${name} is registered in more than one package: ${matches.map((skill) => skill.package ?? ".").join(", ")}. Repository distribution installs skills by name, so the name must belong to one package.`);
+	return matches[0];
+}
+function exportedSkill(project, entries, selected, name, skillFiles) {
+	const entry = distributionEntry(entries, name);
+	if (!entry || !isActive(entry)) throw new Error(`Distribution skill is not an implemented tree entry: ${name}`);
+	const path = skillPath(project, entry);
+	if (!existsSync(path)) throw new Error(`Distribution skill is missing: ${name}`);
+	const fm = readSkillFrontmatter(path, skillFiles);
+	if (!isRecord(fm) || fm.name !== name || !skillNamePattern.test(name)) throw new Error(`Invalid distribution skill identity: ${name}`);
+	if (skillNeedsAuthoring(path, skillFiles)) throw new Error(`Finish authoring ${name} before generating distribution files.`);
+	const requires = stringList(fm.requires ?? [], `${name} requires`);
+	for (const dependency of requires) if (entries.some((skill) => skill.package === entry.package && (skill.slug ?? skill.name) === dependency) && !selected.includes(dependency)) throw new Error(`Select prerequisite ${dependency} explicitly alongside ${name}.`);
+	return {
+		name,
+		path: relative(project.root, path).replaceAll("\\", "/")
+	};
+}
+function jsonChange(project, path, update) {
+	const absolute = projectPath(project.root, path);
+	const source = existsSync(absolute) ? readFileSync(absolute, "utf8") : null;
+	const current = source === null ? {} : readJson(absolute, source);
+	const fields = update(current);
+	let content = source ?? "{}\n";
+	const indent = content.match(/\n([\t ]+)"/)?.[1] ?? "  ";
+	const options = { formattingOptions: {
+		insertSpaces: !indent.includes("	"),
+		tabSize: indent.length,
+		eol: content.includes("\r\n") ? "\r\n" : "\n"
+	} };
+	for (const [field, value] of Object.entries(fields)) if (JSON.stringify(current[field]) !== JSON.stringify(value)) content = applyEdits(content, modify(content, [field], value, options));
+	return content === source ? void 0 : {
+		path: absolute,
+		source,
+		content
+	};
+}
+function shellCommand(args) {
+	return args.map((arg) => /^[a-zA-Z0-9_./@#-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", "'\\''")}'`).join(" ");
+}
+function planDistribution(project, tree, entries, skillFiles) {
+	const config = readDistribution(tree) ?? { mode: "none" };
+	const changes = [];
+	const commands = [];
+	const problems = [];
+	if (config.mode === "none" && !config.name) return {
+		changes,
+		commands,
+		mode: config.mode,
+		problems
+	};
+	const { name, repository } = config;
+	const selected = config.mode === "repo" ? config.skills : [];
+	const exported = [];
+	for (const selectedName of selected) try {
+		exported.push(exportedSkill(project, entries, selected, selectedName, skillFiles));
+	} catch (error) {
+		problems.push(errorMessage(error));
+	}
+	if (problems.length) return {
+		changes,
+		commands,
+		mode: config.mode,
+		problems
+	};
+	const paths = exported.map((skill) => `./${dirname(skill.path)}`);
+	let claudeMarketplaceName = name;
+	for (const directory of [".claude-plugin", ".cursor-plugin"]) {
+		const pluginPath = `${directory}/plugin.json`;
+		if (config.mode === "repo" || existsSync(projectPath(project.root, pluginPath))) {
+			const change = jsonChange(project, pluginPath, (current) => {
+				if (current.name !== void 0 && current.name !== name) throw new Error(`${pluginPath} belongs to plugin ${String(current.name)}, not ${name}.`);
+				return {
+					name,
+					skills: paths
+				};
+			});
+			if (change) changes.push(change);
+		}
+		const marketplacePath = `${directory}/marketplace.json`;
+		if (config.mode === "repo" || existsSync(projectPath(project.root, marketplacePath))) {
+			const change = jsonChange(project, marketplacePath, (current) => {
+				if (current.metadata !== void 0 && (!isRecord(current.metadata) || current.metadata.pluginRoot !== void 0 && ![
+					"",
+					".",
+					"./"
+				].includes(String(current.metadata.pluginRoot)))) throw new Error(`${marketplacePath} metadata.pluginRoot must use the repository root for selected skill distribution.`);
+				if (current.name !== void 0 && (typeof current.name !== "string" || !skillNamePattern.test(current.name))) throw new Error(`Invalid marketplace name in ${marketplacePath}.`);
+				if (current.owner !== void 0 && (!isRecord(current.owner) || typeof current.owner.name !== "string" || !current.owner.name.trim())) throw new Error(`Invalid marketplace owner in ${marketplacePath}.`);
+				if (current.plugins !== void 0 && (!Array.isArray(current.plugins) || current.plugins.some((plugin) => !isRecord(plugin)))) throw new Error(`Invalid plugins array in ${marketplacePath}.`);
+				const plugins = current.plugins ?? [];
+				const existing = plugins.filter((plugin) => plugin.name === name);
+				if (existing.length > 1) throw new Error(`Duplicate plugin ${name} in ${marketplacePath}.`);
+				if (existing[0]?.source !== void 0 && ![".", "./"].includes(String(existing[0].source))) throw new Error(`Plugin ${name} in ${marketplacePath} uses a different source.`);
+				if (config.mode === "repo" && directory === ".claude-plugin" && existing[0]?.strict === false) throw new Error(`Plugin ${name} in ${marketplacePath} uses strict: false, which conflicts with the generated plugin.json components. Use strict: true or omit strict before syncing.`);
+				const next = plugins.filter((plugin) => plugin.name !== name);
+				if (config.mode === "repo") next.push({
+					...existing[0],
+					name,
+					source: "./",
+					skills: paths
+				});
+				if (directory === ".claude-plugin") claudeMarketplaceName = current.name ?? name;
+				return {
+					name: current.name ?? name,
+					owner: current.owner ?? { name: repository.split("/")[0] },
+					plugins: next
+				};
+			});
+			if (change) changes.push(change);
+		}
+	}
+	const install = config.mode === "repo" ? {
+		skills: [
+			"npx",
+			"skills",
+			"add",
+			repository,
+			"--full-depth",
+			"--skill",
+			...selected
+		],
+		github: exported.map((skill) => [
+			"gh",
+			"skill",
+			"add",
+			repository,
+			skill.path
+		])
+	} : {
+		skills: [],
+		github: []
+	};
+	const inventory = jsonChange(project, ".intent/skill-distribution.json", () => ({
+		schemaVersion: 1,
+		mode: config.mode,
+		repository,
+		skills: exported,
+		install
+	}));
+	if (inventory) changes.push(inventory);
+	if (config.mode === "repo") {
+		commands.push(shellCommand(install.skills), ...install.github.map(shellCommand));
+		commands.push(`/plugin marketplace add ${repository}`, `/plugin install ${name}@${String(claudeMarketplaceName)}`);
+	}
+	return {
+		changes,
+		commands,
+		mode: config.mode,
+		problems
+	};
+}
+// src/maintainer/existing.ts
+const defaultDomain = "uncategorized";
+function findExistingSkills(project, changes, fsCache, checked) {
+	const listFiles = (patterns = []) => runGit(project.root, [
+		"ls-files",
+		"--cached",
+		"--others",
+		"--exclude-standard",
+		"-z",
+		"--",
+		...patterns
+	]).split("\0").filter(Boolean);
+	const files = listFiles();
+	const tree = readRecord(project, "skill_tree.yaml", changes, checked);
+	const ignorePatterns = reviewIgnorePatterns(tree.document.toJS(), relative(project.root, tree.path).replaceAll("\\", "/"));
+	const ignored = new Set(ignorePatterns.length > 0 ? listFiles(ignorePatterns) : []);
+	const entries = skillEntries(project, tree, checked);
+	const registered = new Set(entries.map((entry) => relative(project.root, skillPath(project, entry, checked)).replaceAll("\\", "/")));
+	const registeredNames = new Set(entries.map((entry) => skillKey(entry.package, skillName(entry))));
+	const mapPath = recordPath(project, "domain_map.yaml", checked);
+	const mapped = existsSync(mapPath) || changes.some((change) => change.path === mapPath) ? readRecord(project, "domain_map.yaml", changes, checked).document.toJS().skills : [];
+	const packageRoots = /* @__PURE__ */ new Set([project.root, ...resolveWorkspacePackages(project.root, resolveProjectContext({
+		cwd: project.root,
+		fsCache
+	}).workspacePatterns)]);
+	const skills = files.filter((path) => basename(path) === "SKILL.md" && /(^|\/)skills\//.test(path) && isDefaultSkillPath(path) && !ignored.has(path) && !registered.has(path)).sort().flatMap((id) => {
+		const skill = {
+			id,
+			name: basename(dirname(id)),
+			package: "",
+			path: id,
+			domain: "",
+			problems: []
+		};
+		try {
+			const absolute = projectPath(project.root, id, checked);
+			const context = resolveProjectContext({
+				cwd: project.root,
+				targetPath: absolute,
+				fsCache
+			});
+			if (!context.packageRoot || !packageRoots.has(context.packageRoot)) return [];
+			skill.package = relative(project.root, context.packageRoot).replaceAll("\\", "/");
+			skill.path = relative(context.packageRoot, absolute).replaceAll("\\", "/");
+			const frontmatter = parseFrontmatter(absolute);
+			if (!frontmatter || typeof frontmatter.name !== "string" || !skillNamePattern.test(frontmatter.name) || frontmatter.name.length > 64 || frontmatter.name !== skill.name) throw new Error("Skill name must match its directory.");
+			if (typeof frontmatter.description !== "string" || !frontmatter.description.trim()) throw new Error("Skill needs a non-empty description.");
+			stringList(frontmatter.sources ?? [], "sources");
+			stringList(frontmatter.requires ?? [], "requires");
+			skill.frontmatter = frontmatter;
+			skill.domain = inferDomain(frontmatter, mapped, id);
+		} catch (error) {
+			skill.problems.push(errorMessage(error));
+		}
+		return [skill];
+	});
+	const counts = /* @__PURE__ */ new Map();
+	for (const skill of skills) {
+		const key = skillKey(skill.package, skill.name);
+		counts.set(key, (counts.get(key) ?? 0) + 1);
+	}
+	for (const skill of skills) {
+		const key = skillKey(skill.package, skill.name);
+		if (registeredNames.has(key) || (counts.get(key) ?? 0) > 1) skill.problems.push("Another skill has the same name. Rename one before it can be registered.");
+	}
+	return skills;
+}
+function inferDomain(frontmatter, mapped, id) {
+	const metadata = frontmatter.metadata;
+	if (isRecord(metadata) && typeof metadata.domain === "string" && metadata.domain.trim()) return metadata.domain.trim();
+	const name = basename(dirname(id));
+	const mapping = mapped.find((value) => isRecord(value) && value.slug === name);
+	if (isRecord(mapping) && typeof mapping.domain === "string") return mapping.domain;
+	const parent = basename(dirname(dirname(id)));
+	return parent === "skills" ? defaultDomain : parent;
+}
+// src/maintainer/remove.ts
+function declaredRequires(project, entry) {
+	const path = skillPath(project, entry);
+	if (!existsSync(path)) return entry.requires;
+	const frontmatter = parseFrontmatter(path);
+	return isRecord(frontmatter) ? frontmatter.requires : entry.requires;
+}
+function retireSkill(project, name, packageDir) {
+	if (!name) throw new Error("Name the skill to remove: maintainer remove <name>.");
+	const tree = readRecord(project, "skill_tree.yaml");
+	const entries = skillEntries(project, tree);
+	const owner = packageDir === "." ? void 0 : packageDir;
+	const matches = entries.filter((entry) => (entry.slug ?? entry.name) === name && (packageDir === void 0 || entry.package === owner));
+	if (matches.length > 1) throw new Error(`Skill ${name} is registered in more than one package: ${matches.map((entry) => entry.package ?? ".").join(", ")}. Select one with --package <directory>.`);
+	const entry = matches[0];
+	if (!entry) throw new Error(`Skill ${name} is not registered.`);
+	const index = entries.indexOf(entry);
+	if (entry.status === "retired") throw new Error(`Skill ${name} is already retired.`);
+	const distribution = readDistribution(tree);
+	if (distribution?.mode === "repo" && distribution.skills?.includes(name)) throw new Error(`Skill ${name} is selected for repository distribution. Reselect the remaining skills with intent maintainer setup --distribution repo --skill <name>, or opt out with --distribution none, before removing it.`);
+	const dependents = entries.filter((other) => {
+		if (other === entry || other.package !== entry.package || !isActive(other)) return false;
+		const requires = declaredRequires(project, other);
+		return Array.isArray(requires) && requires.includes(name);
+	});
+	if (dependents.length) throw new Error(`Skill ${name} is required by ${dependents.map((other) => other.slug ?? other.name).join(", ")}. Update those prerequisites before removing it.`);
+	tree.document.setIn([
+		"skills",
+		index,
+		"status"
+	], "retired");
+	const specPath = recordPath(project, "skill_spec.md");
+	const spec = existsSync(specPath) ? readFileSync(specPath, "utf8") : null;
+	if (spec === null) throw new Error("Missing skill_spec.md. Run intent maintainer setup.");
+	const path = skillPath(project, entry);
+	const relativePath = relative(project.root, path).replaceAll("\\", "/");
+	const changes = [{
+		path: tree.path,
+		source: tree.source,
+		content: tree.document.toString()
+	}, {
+		path: specPath,
+		source: spec,
+		content: `${spec.trimEnd()}\n\n- Retired \`${name}\` (${relativePath}). Record why its guidance is no longer needed.\n`
+	}];
+	writeChanges(project.root, changes);
+	return {
+		path: relativePath,
+		files: changes.map((change) => relative(project.root, change.path).replaceAll("\\", "/")),
+		exists: existsSync(path)
+	};
+}
+// src/maintainer/sync.ts
+function shipsDirectory(file, directory) {
+	const base = file.replace(/^\.\//, "").replace(/\/(?:\*\*\/\*|\*\*|\*)?$/, "");
+	return directory === base || directory.startsWith(`${base}/`);
+}
+function planMaintainerSync(project) {
+	const fsCache = createIntentFsCache();
+	const checked = /* @__PURE__ */ new Set();
+	const skillFiles = createSkillFileCache();
+	const tree = readRecord(project, "skill_tree.yaml");
+	const originalTree = JSON.stringify(tree.document.toJS());
+	const map = readRecord(project, "domain_map.yaml").document.toJS();
+	const entries = skillEntries(project, tree, checked);
+	const changes = [];
+	const problems = [];
+	const packages = /* @__PURE__ */ new Map();
+	const skills = [];
+	const names = new Set(entries.filter(isActive).map((entry) => skillKey(entry.package, skillName(entry))));
+	const dependencies = /* @__PURE__ */ new Map();
+	const slugCounts = /* @__PURE__ */ new Map();
+	for (const entry of entries) {
+		const slug = skillName(entry);
+		const count = slugCounts.get(slug) ?? 0;
+		slugCounts.set(slug, count + 1);
+	}
+	tree.document.setIn(["generated_from", "domain_map"], relative(project.root, recordPath(project, "domain_map.yaml")).replaceAll("\\", "/"));
+	tree.document.setIn(["generated_from", "skill_spec"], relative(project.root, recordPath(project, "skill_spec.md")).replaceAll("\\", "/"));
+	for (const [index, entry] of entries.entries()) {
+		if (!isActive(entry)) continue;
+		if (entry.package && entry.path.startsWith(`${entry.package}/`) && !existsSync(skillPath(project, entry, checked)) && existsSync(projectPath(project.root, entry.path, checked))) {
+			entry.path = entry.path.slice(entry.package.length + 1);
+			tree.document.setIn([
+				"skills",
+				index,
+				"path"
+			], entry.path);
+		}
+		const path = skillPath(project, entry, checked);
+		const name = skillName(entry);
+		const key = skillKey(entry.package, name);
+		const location = entry.package ? `${entry.path} in ${entry.package}` : entry.path;
+		if (!existsSync(path)) {
+			problems.push(`Missing skill: ${location}`);
+			continue;
+		}
+		const fm = readSkillFrontmatter(path, skillFiles);
+		if (!isRecord(fm) || typeof fm.description !== "string" || !fm.description.trim()) {
+			problems.push(`Invalid skill frontmatter: ${location}`);
+			continue;
+		}
+		if (fm.name !== name) {
+			problems.push(`Skill identity differs from its tree entry: ${location}`);
+			continue;
+		}
+		let sources;
+		let requires;
+		try {
+			sources = stringList(fm.sources ?? [], `${key} sources`);
+			requires = stringList(fm.requires ?? [], `${key} requires`);
+		} catch (error) {
+			const invalidList = errorMessage(error);
+			problems.push(invalidList);
+			continue;
+		}
+		dependencies.set(key, requires.map((dependency) => skillKey(entry.package, dependency)).filter((dependency) => names.has(dependency)));
+		for (const dependency of requires) if (skillNamePattern.test(dependency) && !names.has(skillKey(entry.package, dependency))) problems.push(`${key}: prerequisite ${dependency} is not an implemented skill in this tree.`);
+		for (const [field, value] of Object.entries({
+			description: fm.description,
+			purpose: isRecord(fm.metadata) ? fm.metadata.purpose : void 0,
+			sources,
+			requires
+		})) {
+			if (JSON.stringify(entry[field]) === JSON.stringify(value)) continue;
+			if (value === void 0) tree.document.deleteIn([
+				"skills",
+				index,
+				field
+			]);
+			else tree.document.setIn([
+				"skills",
+				index,
+				field
+			], value);
+		}
+		if (skillNeedsAuthoring(path, skillFiles)) problems.push(`${key}: skill still needs authoring.`);
+		const packageRoot = entry.package ? projectPath(project.root, entry.package, checked) : project.root;
+		const manifest = fsCache.readPackageJsonResult(packageRoot).packageJson;
+		const owner = {
+			slug: name,
+			packageDir: entry.package,
+			packageName: manifest?.name,
+			shared: (slugCounts.get(name) ?? 0) > 1
+		};
+		const candidates = map.skills.filter((skill) => isMapEntryFor(skill, owner));
+		const mapped = candidates.find((skill) => skill.domain === entry.domain) ?? candidates[0];
+		if (!mapped || mapped.domain !== entry.domain) problems.push(`${key}: reconcile its task/domain entry in domain_map.yaml.`);
+		if (!mapped || !Array.isArray(mapped.tasks) || !mapped.tasks.length || mapped.tasks.some((task) => typeof task !== "string" || !task.trim())) problems.push(`${key}: record the assessed developer tasks in domain_map.yaml.`);
+		skills.push(path);
+		if (resolveProjectContext({
+			cwd: project.root,
+			targetPath: path,
+			fsCache
+		}).packageRoot !== packageRoot) {
+			problems.push(`Skill ownership differs from its tree entry: ${location}`);
+			continue;
+		}
+		const packagePath = projectPath(project.root, entry.package ? `${entry.package}/package.json` : "package.json", checked);
+		const directories = packages.get(packagePath) ?? [];
+		directories.push(relative(packageRoot, dirname(path)).replaceAll("\\", "/"));
+		packages.set(packagePath, directories);
+	}
+	const visiting = /* @__PURE__ */ new Set();
+	const visited = /* @__PURE__ */ new Set();
+	function visit(name) {
+		if (visiting.has(name)) throw new Error(`Cyclic skill prerequisite: ${name}`);
+		if (visited.has(name)) return;
+		visiting.add(name);
+		for (const dependency of dependencies.get(name) ?? []) visit(dependency);
+		visiting.delete(name);
+		visited.add(name);
+	}
+	for (const name of dependencies.keys()) visit(name);
+	for (const [path, directories] of packages) {
+		const source = readFileSync(path, "utf8");
+		const errors = [];
+		const manifest = parse$1(source, errors, { allowTrailingComma: true });
+		if (errors.length || !isRecord(manifest)) throw new Error(`Invalid package.json: ${path}`);
+		let content = source;
+		const indent = source.match(/\n([\t ]+)"/)?.[1] ?? "  ";
+		const options = { formattingOptions: {
+			insertSpaces: !indent.includes("	"),
+			tabSize: indent.length,
+			eol: source.includes("\r\n") ? "\r\n" : "\n"
+		} };
+		const keywords = stringList(manifest.keywords ?? [], `${path} keywords`);
+		if (!keywords.includes("tanstack-intent")) content = applyEdits(content, modify(content, ["keywords"], [...keywords, "tanstack-intent"], options));
+		if (manifest.files !== void 0) {
+			const files = stringList(manifest.files, `${path} files`);
+			const additions = directories.filter((directory) => directory !== "" && !files.some((file) => shipsDirectory(file, directory)));
+			if (additions.length) content = applyEdits(content, modify(content, ["files"], [...files, ...new Set(additions)], options));
+		}
+		if (source !== content) changes.push({
+			path,
+			source,
+			content
+		});
+	}
+	const nextTree = tree.document.toString();
+	if (JSON.stringify(tree.document.toJS()) !== originalTree) changes.push({
+		path: tree.path,
+		source: tree.source,
+		content: nextTree
+	});
+	const specPath = recordPath(project, "skill_spec.md");
+	if (!existsSync(specPath)) throw new Error("Missing skill_spec.md. Run intent maintainer setup.");
+	const spec = readFileSync(specPath, "utf8");
+	if (!spec.trim() || spec.includes("<!-- intent:needs-authoring -->")) problems.push("skill_spec.md still needs authored coverage and decisions.");
+	const distribution = planDistribution(project, tree, entries, skillFiles);
+	changes.push(...distribution.changes);
+	problems.push(...distribution.problems);
+	return {
+		changes,
+		problems,
+		skills,
+		distribution
+	};
+}
+// src/commands/maintainer.ts
+const reviewItemLabels = {
+	skill: "Review skill",
+	planning: "Review planning records",
+	source: "Review unmapped change"
+};
+function kebab(key) {
+	return key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+}
+const repeatableOptions = [
+	"source",
+	"requires",
+	"task",
+	"skill"
+];
+function directoryOption(value) {
+	return value.replace(/(.)\/$/, "$1").replace(/^\.\/(?=.)/, "");
+}
+function inferOwningPackage(root, explicit) {
+	if (explicit !== void 0) return explicit;
+	const { packageRoot } = resolveProjectContext({ cwd: process.cwd() });
+	if (!packageRoot || packageRoot === root) return void 0;
+	const owner = relative(root, packageRoot).replaceAll("\\", "/");
+	if (!owner || owner === ".." || owner.startsWith("../")) return void 0;
+	return owner;
+}
+async function runMaintainerCommand(action, name, options, runtime = {}) {
+	const allowed = maintainerActions[action]?.options;
+	if (!allowed) {
+		const actions = Object.keys(maintainerActions);
+		fail(`Unknown maintainer action: ${action}. Expected ${actions.slice(0, -1).join(", ")}, or ${actions.at(-1)}.`);
+	}
+	if (name !== void 0 && ![
+		"add",
+		"remove",
+		"review"
+	].includes(action)) fail(`maintainer ${action} does not take a skill name.`);
+	for (const key of Object.keys(options)) if (key !== "--" && !allowed.includes(key)) fail(`--${kebab(key)} is not supported by maintainer ${action}. Run intent maintainer ${action} --help for its options.`);
+	for (const [key, value] of Object.entries(options)) {
+		if (key === "--" || repeatableOptions.includes(key)) continue;
+		if (Array.isArray(value)) fail(`--${kebab(key)} takes one value, but it was given more than once.`);
+	}
+	if (action === "review") {
+		const reviewRoot = resolve(name ?? process.cwd());
+		const oneShot = options.unchanged !== void 0 ? "no-change" : options.updated !== void 0 ? "updated" : void 0;
+		if (oneShot) {
+			if (options.unchanged !== void 0 && options.updated !== void 0 || options.interactive || options.json || options.record) fail("--unchanged and --updated record every pending item at once and cannot be combined with each other, --interactive, --json, or --record.");
+			const reason = options.unchanged ?? options.updated;
+			if (typeof reason !== "string" || !reason.trim()) fail(`--${oneShot === "no-change" ? "unchanged" : "updated"} needs a reason.`);
+			const count = recordPendingReview(reviewRoot, options.base, oneShot, reason);
+			console.log(`Recorded ${count} review outcome(s) as ${oneShot}.`);
+			return;
+		}
+		if (options.interactive) {
+			if (options.json || options.record) fail("--interactive cannot be combined with --json or --record.");
+			if ((runtime.isCI ?? L) || !(runtime.isTTY ?? (process.stdin.isTTY && process.stdout.isTTY))) fail("Interactive review requires a human terminal outside CI. Use --json for a report or maintainer check for a CI gate.");
+			const { runInteractiveReview } = await import("./interactive-CRJiCeqc.mjs");
+			const prompts = runtime.reviewPrompts ?? (await import("./prompts-F9H5rssk.mjs")).createReviewPrompts();
+			await runInteractiveReview(reviewRoot, options.base, prompts);
+			return;
+		}
+		const { runReviewCommand } = await import("./review-DGkgzxU7.mjs");
+		runReviewCommand(reviewRoot, options);
+		return;
+	}
+	const artifacts = options.artifacts === void 0 ? void 0 : directoryOption(options.artifacts);
+	const explicitPackage = options.package === void 0 ? void 0 : directoryOption(options.package);
+	const project = resolveMaintainerProject(process.cwd(), artifacts);
+	if ([
+		"setup",
+		"add",
+		"remove",
+		"sync"
+	].includes(action)) {
+		await withMaintainerLock(project.root, () => {
+			if (action === "setup") {
+				const fsCache = createIntentFsCache();
+				const checked = /* @__PURE__ */ new Set();
+				const created = planSetupRecords(project, fsCache, checked);
+				const existing = findExistingSkills(project, created, fsCache, checked);
+				const candidates = existing.filter((skill) => !skill.problems.length);
+				const registered = planAddSkills(project, candidates.map((skill) => ({
+					name: skill.name,
+					frontmatter: skill.frontmatter,
+					options: {
+						package: skill.package || void 0,
+						path: skill.path,
+						domain: skill.domain
+					}
+				})), created, (index, error) => {
+					const candidate = candidates[index];
+					candidate.problems.push(candidate.domain.trim() ? errorMessage(error) : `Set a non-empty domain for ${candidate.name} in ${project.artifacts}/domain_map.yaml, then run intent maintainer setup again.`);
+				}, fsCache, checked);
+				const distributionChange = planDistributionChoice(project, options, registered.changes);
+				const workflow = planSetupGithubActions(project.root, getMetaDir(), project.artifacts);
+				const guidance = planIntentSkillsBlock({
+					...buildMaintainerGuidanceBlock(detectIntentRunner(project.root)),
+					root: project.root,
+					namespace: "intent-maintainer",
+					skipWhenEmpty: false
+				});
+				const changes = [
+					...registered.changes,
+					distributionChange,
+					...workflow.changes,
+					guidance.change
+				].filter((change) => change !== void 0);
+				writeChanges(project.root, [...new Map(changes.map((change) => [change.path, change])).values()]);
+				for (const message of workflow.messages) console.log(message);
+				console.log(`Maintainer records: ${project.artifacts} (${created.length} created).`);
+				console.log("Next: intent maintainer add <name> --domain <domain> --description <activation> --source <path>. Use --package <directory> for a workspace package. Use intent maintainer meta generate-skill for the authoring procedure.");
+				for (const skill of existing) console.log(skill.problems.length ? `Skipped ${skill.id}: ${skill.problems.join(" ")}` : `Registered ${skill.id} (domain ${skill.domain}).`);
+				if (existing.some((skill) => skill.domain === "uncategorized")) console.log(`Set a domain for uncategorized skills in ${project.artifacts}/skill_tree.yaml and domain_map.yaml.`);
+				const distribution = readDistribution(readRecord(project, "skill_tree.yaml"));
+				console.log(distribution ? `Repository distribution: ${distribution.mode}. Run maintainer sync after authoring to update export metadata.` : "Repository distribution: none (default). To also offer selected skills from the repository, run maintainer setup --distribution repo --skill <name> after authoring.");
+			} else if (action === "add") {
+				const owner = inferOwningPackage(project.root, explicitPackage);
+				const added = addSkill(project, name, {
+					...options,
+					package: owner
+				});
+				console.log(`Registered ${added.path}.`);
+				console.log(`Updated: ${added.files.join(", ")}`);
+				console.log(`Next: author the guidance with intent maintainer meta generate-skill, record its developer tasks in ${project.artifacts}/domain_map.yaml, then run intent maintainer sync, intent maintainer review, and intent maintainer check.`);
+			} else if (action === "remove") {
+				const retired = retireSkill(project, name, explicitPackage);
+				console.log(`Retired ${name}.`);
+				console.log(`Updated: ${retired.files.join(", ")}`);
+				console.log(retired.exists ? `Delete ${retired.path} when its guidance is no longer needed, then run intent maintainer sync and intent maintainer review.` : "Run intent maintainer sync and intent maintainer review.");
+			} else {
+				const plan = planMaintainerSync(project);
+				failWhenDistributionNotReady(plan.distribution.problems);
+				writeChanges(project.root, plan.changes);
+				if (plan.changes.length === 0) console.log("Nothing to synchronize.");
+				for (const change of plan.changes) console.log(`Synchronized ${relative(project.root, change.path).replaceAll("\\", "/")}`);
+				for (const problem of plan.problems) console.log(`Remaining: ${problem}`);
+				if (plan.distribution.commands.length) console.log("Consumers install the selected repository skills with:");
+				for (const command of plan.distribution.commands) console.log(`  ${command}`);
+			}
+		});
+		return;
+	}
+	const plan = planMaintainerSync(project);
+	const review = createReview(project.root, options.base);
+	const status = {
+		schemaVersion: 1,
+		root: project.root,
+		artifacts: project.artifacts,
+		skills: plan.skills.map((path) => relative(project.root, path).replaceAll("\\", "/")),
+		staleFiles: plan.changes.map((change) => relative(project.root, change.path).replaceAll("\\", "/")),
+		problems: plan.problems,
+		distribution: {
+			mode: plan.distribution.mode,
+			commands: plan.distribution.commands
+		},
+		review
+	};
+	if (options.json) {
+		console.log(JSON.stringify(status, null, 2));
+		failWhenDistributionNotReady(plan.distribution.problems);
+		return;
+	}
+	const validatedExamples = /* @__PURE__ */ new Map();
+	let validation;
+	if (action === "check") {
+		const { runValidateCommand } = await import("./validate-B0EpS4uK.mjs");
+		try {
+			await runValidateCommand(void 0, { githubSummary: options.githubSummary }, plan.skills.map((path) => dirname(dirname(path))), validatedExamples);
+		} catch (err) {
+			validation = err;
+		}
+	}
+	const headline = `${status.skills.length} skill(s), ${status.staleFiles.length} file(s) to sync, ${status.problems.length} authoring issue(s), ${review.items.length} pending review item(s).`;
+	const examples = action === "check" ? validatedExamples : await (await import("./blocks-D8E-RxLv.mjs")).describeSkillExamples(project.root, review.items.filter((item) => item.kind === "skill" && !item.problems.length).map((item) => item.path));
+	const lines = [
+		...status.problems,
+		...status.staleFiles.map((path) => `Run intent maintainer sync: ${path}`),
+		...review.items.map((item) => {
+			const detail = item.problems.length ? item.problems.join("; ") : item.changedFiles.length ? `changed ${item.changedFiles.join(", ")}` : "no recorded review";
+			const example = examples.get(action === "check" ? resolve(project.root, item.path) : item.path);
+			return `${reviewItemLabels[item.kind]} ${item.path}: ${detail}${example ? `; ${example}` : ""}`;
+		})
+	];
+	console.log(headline);
+	for (const line of lines) console.log(`  ${line}`);
+	if (action === "check") {
+		if (options.githubSummary) writeGithubCheckSummary({
+			headline,
+			lines,
+			validationFailed: validation !== void 0
+		});
+		if (validation !== void 0) throw validation;
+		if (lines.length) fail("Maintainer check failed. Resolve the authoring issues, run intent maintainer sync, and record review outcomes with intent maintainer review --unchanged <reason> or --updated <reason>, with --interactive, or by annotating a --json report and passing it to --record <report.json>.");
+		console.log("Maintainer checks passed. Recorded conclusions still depend on the supplied review evidence.");
+		return;
+	}
+	failWhenDistributionNotReady(plan.distribution.problems);
+}
+function failWhenDistributionNotReady(problems) {
+	if (problems.length) fail(problems.join("\n"));
+}
+function writeGithubCheckSummary({ headline, lines, validationFailed }) {
+	const ok = lines.length === 0 && !validationFailed;
+	appendGithubSummary([
+		"### Intent maintainer check",
+		"",
+		ok ? "Maintainer check passed." : "Maintainer check failed.",
+		"",
+		"```text",
+		headline,
+		...lines.map((line) => `  ${line}`),
+		...validationFailed ? ["Skill validation failed; see the validation summary above."] : [],
+		"```",
+		""
+	]);
+}
+export { runMaintainerCommand };

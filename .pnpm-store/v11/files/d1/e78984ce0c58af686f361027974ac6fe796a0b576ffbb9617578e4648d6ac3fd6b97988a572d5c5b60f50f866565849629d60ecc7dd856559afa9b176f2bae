@@ -1,0 +1,62 @@
+export function normalizePath(path) {
+    const normalized = path.replace(/\\/g, '/');
+    const isAbsolute = normalized.startsWith('/');
+    const parts = [];
+    for (const part of normalized.split('/')) {
+        if (!part || part === '.') {
+            continue;
+        }
+        if (part === '..') {
+            if (parts.length && parts[parts.length - 1] !== '..') {
+                parts.pop();
+            }
+            else if (!isAbsolute) {
+                parts.push(part);
+            }
+            continue;
+        }
+        parts.push(part);
+    }
+    const joined = parts.join('/');
+    if (isAbsolute) {
+        return joined ? `/${joined}` : '/';
+    }
+    return joined || '.';
+}
+export function joinPaths(...paths) {
+    const filtered = paths.filter((path) => typeof path === 'string' && path.length > 0);
+    if (!filtered.length) {
+        return '.';
+    }
+    return normalizePath(filtered.join('/'));
+}
+export function basenamePath(path) {
+    const normalized = normalizePath(path);
+    if (normalized === '/') {
+        return '';
+    }
+    return normalized.split('/').pop() ?? '';
+}
+export function dirnamePath(path) {
+    const normalized = normalizePath(path);
+    if (normalized === '/') {
+        return '/';
+    }
+    const parts = normalized.split('/');
+    parts.pop();
+    if (!parts.length) {
+        return '.';
+    }
+    if (parts.length === 1 && parts[0] === '') {
+        return '/';
+    }
+    return parts.join('/') || '.';
+}
+export function extnamePath(path) {
+    const basename = basenamePath(path);
+    const index = basename.lastIndexOf('.');
+    if (index <= 0) {
+        return '';
+    }
+    return basename.slice(index);
+}

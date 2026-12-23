@@ -1,0 +1,4 @@
+import { resolve } from 'node:path';
+export async function setupGit(environment, targetDir) {
+    await environment.execute('git', ['init'], resolve(targetDir));
+}

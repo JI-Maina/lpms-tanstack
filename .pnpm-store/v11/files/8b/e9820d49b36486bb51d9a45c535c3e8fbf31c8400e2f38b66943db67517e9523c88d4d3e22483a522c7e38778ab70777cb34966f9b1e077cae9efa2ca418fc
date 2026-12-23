@@ -1,0 +1,7 @@
+import { styleText as formatText } from 'node:util';
+import supportsColor from 'supports-color';
+export function styleText(format, text) {
+    return supportsColor.stdout
+        ? formatText(format, text, { validateStream: false })
+        : text;
+}

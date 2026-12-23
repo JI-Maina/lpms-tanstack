@@ -1,0 +1,93 @@
+import { t as parse } from "./browser-UrGN7Jk0.mjs";
+import { o as nodeReadFs } from "./paths-DHxgmy6K.mjs";
+import { n as isRecord, t as errorMessage } from "./guards-DQYBd2UB.mjs";
+// src/shared/frontmatter.ts
+/**
+* Read a scalar string field from frontmatter, preferring `metadata.<key>` over
+* a top-level `<key>` (#159 back-compat for the frontmatter migration).
+*/
+function readScalarField(fm, key) {
+	const metadata = fm?.metadata;
+	if (isRecord(metadata)) {
+		const nested = metadata[key];
+		if (typeof nested === "string") return nested;
+	}
+	const top = fm?.[key];
+	return typeof top === "string" ? top : void 0;
+}
+/**
+* Parse YAML frontmatter like `parseFrontmatter`, and say why a block that is
+* present could not be used instead of returning null for it.
+*/
+function parseFrontmatterResult(filePath, fs = nodeReadFs) {
+	const content = readFrontmatterRegion(filePath, fs);
+	if (content === null) return {
+		frontmatter: null,
+		error: null
+	};
+	const match = content.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/);
+	if (!match?.[1]) return {
+		frontmatter: null,
+		error: null
+	};
+	let parsed;
+	try {
+		parsed = parse(match[1]);
+	} catch (error) {
+		const [reason = ""] = errorMessage(error).split("\n");
+		return {
+			frontmatter: null,
+			error: reason.replace(/:$/, "")
+		};
+	}
+	if (!isRecord(parsed)) return {
+		frontmatter: null,
+		error: "Frontmatter must be a YAML mapping."
+	};
+	return {
+		frontmatter: parsed,
+		error: null
+	};
+}
+/**
+* Parse YAML frontmatter from a path or caller-owned descriptor at offset zero.
+* Returns null if no frontmatter or on error; caller-owned descriptors stay open.
+*/
+function parseFrontmatter(filePath, fs = nodeReadFs) {
+	return parseFrontmatterResult(filePath, fs).frontmatter;
+}
+const OPENING_FENCE = /^\uFEFF?---\r?\n/;
+/** Max bytes read when probing a file's leading frontmatter region. */
+const FRONTMATTER_READ_LIMIT = 16384;
+/** Reused across calls; safe because reads are synchronous and single-threaded. */
+const frontmatterBuffer = Buffer.allocUnsafe(FRONTMATTER_READ_LIMIT);
+/**
+* Read just the leading region of a file, enough to cover its frontmatter,
+* instead of its whole body. Falls back to a full read when the bounded read
+* primitives are unavailable or the frontmatter exceeds the probe limit.
+*/
+function readFrontmatterRegion(filePath, fs) {
+	if (fs.openSync && fs.readSync && fs.closeSync) {
+		let fd;
+		try {
+			fd = typeof filePath === "number" ? filePath : fs.openSync(filePath, "r");
+		} catch {
+			return null;
+		}
+		try {
+			const bytesRead = fs.readSync(fd, frontmatterBuffer, 0, FRONTMATTER_READ_LIMIT, 0);
+			const region = frontmatterBuffer.toString("utf8", 0, bytesRead);
+			return bytesRead === FRONTMATTER_READ_LIMIT && OPENING_FENCE.test(region) && !/\r?\n---[ \t]*\r?\n/.test(region.slice(3)) ? fs.readFileSync(fd, "utf8") : region;
+		} catch {
+			return null;
+		} finally {
+			if (typeof filePath !== "number") fs.closeSync(fd);
+		}
+	}
+	try {
+		return fs.readFileSync(filePath, "utf8");
+	} catch {
+		return null;
+	}
+}
+export { parseFrontmatterResult as n, readScalarField as r, parseFrontmatter as t };

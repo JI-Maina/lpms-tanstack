@@ -1,0 +1,117 @@
+type TemplateRecord = Record<string, any>;
+type TemplateAddOn = TemplateRecord & {
+    integrations?: Array<TemplateRecord>;
+    routes?: Array<TemplateRecord>;
+};
+type TemplateRenderContext = {
+    [key: string]: any;
+    packageManager: any;
+    projectName: any;
+    bundler: any;
+    typescript: any;
+    tailwind: any;
+    blank: any;
+    js: any;
+    jsx: any;
+    fileRouter: any;
+    codeRouter: any;
+    routerOnly: any;
+    includeExamples: any;
+    addOnEnabled: Record<string, any>;
+    addOnOption: Record<string, any>;
+    addOns: Array<TemplateAddOn>;
+    integrations: Array<TemplateRecord>;
+    routes: Array<TemplateRecord>;
+    getPackageManagerAddScript: (...args: Array<any>) => string;
+    getPackageManagerRunScript: (...args: Array<any>) => string;
+    getPackageManagerExecuteScript: (...args: Array<any>) => string;
+    relativePath: (...args: Array<any>) => string;
+    integrationImportContent: (...args: Array<any>) => string;
+    integrationImportCode: (...args: Array<any>) => string | undefined;
+    renderTemplate: (content: string) => string;
+    ignoreFile: () => never;
+};
+export declare function getManifestTemplateKey(template: string): string;
+export declare function hasManifestTemplate(template: string): boolean;
+export declare function renderManifestTemplate(template: string, context: TemplateRenderContext): string;
+export declare const addOn: {
+    name: string;
+    description: string;
+    phase: "add-on";
+    modes: string[];
+    type: "add-on";
+    category: "auth";
+    exclusive: "auth"[];
+    color: string;
+    priority: number;
+    partner: {
+        id: string;
+        tier: "silver";
+    };
+    link: string;
+    routes: {
+        icon: string;
+        url: string;
+        name: string;
+        path: string;
+        jsName: string;
+    }[];
+    integrations: {
+        type: string;
+        jsName: string;
+        path: string;
+    }[];
+    envVars: ({
+        name: string;
+        description: string;
+        required: true;
+        secret: false;
+        file: ".env.local";
+        default?: undefined;
+    } | {
+        name: string;
+        description: string;
+        required: true;
+        secret: true;
+        file: ".env.local";
+        default?: undefined;
+    } | {
+        name: string;
+        description: string;
+        required: true;
+        default: string;
+        secret: false;
+        file: ".env.local";
+    } | {
+        name: string;
+        description: string;
+        required: false;
+        default: string;
+        secret: false;
+        file: ".env.local";
+    })[];
+    id: string;
+    version: string;
+    packageAdditions: {
+        engines: {
+            node: string;
+        };
+        dependencies: {
+            "@workos-inc/node": string;
+            "@workos/authkit-tanstack-react-start": string;
+        };
+    };
+    readme: string;
+    readmeIsEjs: false;
+    files: {
+        "_dot_env.local.append": string;
+        "src/components/workos-user.tsx": string;
+        "src/integrations/workos/provider.tsx": string;
+        "src/routes/api/auth/callback.tsx": string;
+        "src/routes/api/auth/sign-in.tsx": string;
+        "src/routes/demo/workos.tsx": string;
+    };
+    deletedFiles: never[];
+    smallLogo: string;
+};
+export {};

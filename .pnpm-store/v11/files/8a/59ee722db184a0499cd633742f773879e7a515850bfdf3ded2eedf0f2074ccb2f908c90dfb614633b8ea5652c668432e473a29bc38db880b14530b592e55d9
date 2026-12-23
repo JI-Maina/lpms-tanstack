@@ -1,0 +1,100 @@
+import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from "@tanstack/devtools";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+//#region src/devtools.tsx
+var portalIds = /* @__PURE__ */ new WeakMap();
+var registerPortal = (Component, setPortals, e, props) => {
+	const id = portalIds.get(e) ?? e.id;
+	const isFound = e.ownerDocument.getElementById(e.id) !== null;
+	if (isFound) portalIds.set(e, id);
+	const element = typeof Component === "function" ? Component(e, props) : Component;
+	setPortals((prev) => {
+		const container = isFound ? e : prev[id]?.container;
+		if (!container) return prev;
+		return {
+			...prev,
+			[id]: {
+				container,
+				element
+			}
+		};
+	});
+};
+var omitKey = (record, key) => {
+	if (!(key in record)) return record;
+	const { [key]: _, ...rest } = record;
+	return rest;
+};
+var TanStackDevtools = ({ plugins, config, eventBusConfig }) => {
+	const devToolRef = useRef(null);
+	const [pluginPortals, setPluginPortals] = useState({});
+	const [titlePortals, setTitlePortals] = useState({});
+	const [triggerTarget, setTriggerTarget] = useState(null);
+	const pluginsMap = useMemo(() => plugins?.map((plugin) => {
+		return {
+			...plugin,
+			name: typeof plugin.name === "string" ? plugin.name : (e, props) => registerPortal(plugin.name, setTitlePortals, e, props),
+			destroyTitle: (heading) => {
+				const id = portalIds.get(heading);
+				if (id !== void 0) setTitlePortals((prev) => prev[id]?.container === heading ? omitKey(prev, id) : prev);
+				plugin.destroyTitle?.(heading);
+			},
+			render: (e, props) => registerPortal(plugin.render, setPluginPortals, e, props),
+			destroy: (pluginId) => {
+				setPluginPortals((prev) => omitKey(prev, `${PLUGIN_CONTAINER_ID}-${pluginId}`));
+				plugin.destroy?.(pluginId);
+			}
+		};
+	}) ?? [], [plugins]);
+	const [coreCustomTrigger] = useState(() => (el, props) => setTriggerTarget({
+		el,
+		props
+	}));
+	const [devtools] = useState(() => {
+		const { customTrigger, ...coreConfig } = config || {};
+		return new TanStackDevtoolsCore({
+			config: {
+				...coreConfig,
+				customTrigger: customTrigger ? coreCustomTrigger : void 0
+			},
+			eventBusConfig,
+			plugins: pluginsMap
+		});
+	});
+	useEffect(() => {
+		devtools.setConfig({ plugins: pluginsMap });
+	}, [devtools, pluginsMap]);
+	const hasCustomTrigger = Boolean(config?.customTrigger);
+	const openSourceUrl = config?.openSourceUrl;
+	useEffect(() => {
+		devtools.setConfig({ config: {
+			customTrigger: hasCustomTrigger ? coreCustomTrigger : void 0,
+			openSourceUrl
+		} });
+	}, [
+		devtools,
+		coreCustomTrigger,
+		hasCustomTrigger,
+		openSourceUrl
+	]);
+	useEffect(() => {
+		if (devToolRef.current) devtools.mount(devToolRef.current);
+		return () => devtools.unmount();
+	}, [devtools]);
+	const customTrigger = config?.customTrigger;
+	const triggerPortal = triggerTarget && customTrigger ? createPortal(typeof customTrigger === "function" ? customTrigger(triggerTarget.el, triggerTarget.props) : customTrigger, triggerTarget.el) : null;
+	return /* @__PURE__ */ jsxs(Fragment, { children: [
+		/* @__PURE__ */ jsx("div", {
+			style: { position: "absolute" },
+			ref: devToolRef
+		}),
+		Object.entries(pluginPortals).map(([key, { container, element }]) => createPortal(/* @__PURE__ */ jsx(Fragment, { children: element }), container, key)),
+		Object.entries(titlePortals).map(([key, { container, element }]) => createPortal(/* @__PURE__ */ jsx(Fragment, { children: element }), container, key)),
+		triggerPortal
+	] });
+};
+//#endregion
+export { TanStackDevtools };
+
+//# sourceMappingURL=devtools.js.map

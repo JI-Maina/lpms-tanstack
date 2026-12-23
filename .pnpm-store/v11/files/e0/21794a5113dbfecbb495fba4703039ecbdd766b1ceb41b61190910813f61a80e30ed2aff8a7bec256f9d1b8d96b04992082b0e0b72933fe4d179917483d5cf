@@ -1,0 +1,2 @@
+import type { Environment, Options } from '../types.js';
+export declare function runSpecialSteps(environment: Environment, options: Options, specialSteps: Array<string>): Promise<void>;

@@ -1,0 +1,8 @@
+import type { Environment } from './types.js';
+export declare function pnpmBuildDependencies(packageJSON: Record<string, unknown>): Array<string>;
+export declare function mergePnpmWorkspace(existing: string | undefined, dependencies: ReadonlyArray<string>, existingDependencies?: ReadonlyArray<string>): Promise<string>;
+export declare function writePnpmWorkspace(environment: Environment, path: string, packageManager: string, packageJSON: Record<string, unknown>, context?: {
+    existingProject?: boolean;
+    workspaceWasPresent?: boolean;
+}): Promise<void>;
+export declare function standalonePnpmNpmrc(previousWorkspace: string | undefined, workspace: string, npmrc: string | undefined): Promise<string | undefined>;

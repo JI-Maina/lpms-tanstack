@@ -1,0 +1,7 @@
+import type { PersistedOptions } from '../config-file.js';
+import type { Environment, Starter, StarterInfo } from '../types.js';
+export declare function readOrGenerateStarterInfo(options: PersistedOptions): Promise<StarterInfo>;
+export declare function updateStarterInfo(environment: Environment): Promise<void>;
+export declare function compileStarter(environment: Environment): Promise<void>;
+export declare function initStarter(environment: Environment): Promise<void>;
+export declare function loadStarter(url: string): Promise<Starter>;

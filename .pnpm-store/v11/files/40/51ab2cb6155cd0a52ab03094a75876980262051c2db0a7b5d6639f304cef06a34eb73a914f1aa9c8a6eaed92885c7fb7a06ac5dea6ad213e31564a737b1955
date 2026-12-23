@@ -1,0 +1,2 @@
+import type { Environment, Options } from '../types.js';
+export declare function rimrafNodeModules(environment: Environment, options: Options): Promise<void>;

@@ -1,0 +1,116 @@
+function __escapeXML(value) {
+    if (value === undefined || value === null) {
+        return '';
+    }
+    return String(value).replace(/[&<>'"]/g, (character) => {
+        switch (character) {
+            case '&':
+                return '&amp;';
+            case '<':
+                return '&lt;';
+            case '>':
+                return '&gt;';
+            case '"':
+                return '&#34;';
+            case "'":
+                return '&#39;';
+            default:
+                return character;
+        }
+    });
+}
+export function getManifestTemplateKey(template) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < template.length; i++) {
+        hash ^= template.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return `${hash.toString(16).padStart(8, '0')}:${template.length}`;
+}
+function __render_89985167_609(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    if (!addOnEnabled.sentry) {
+        ignoreFile();
+        return;
+    }
+    __append("import '../instrument.server.mjs'\nimport { wrapFetchWithSentry } from '@sentry/tanstackstart-react'\nimport handler, { createServerEntry } from '@tanstack/react-start/server-entry'\n");
+    if (addOnEnabled.paraglide) {
+        __append("import { paraglideMiddleware } from './paraglide/server.js'\n");
+    }
+    __append("\nexport default createServerEntry(\n  wrapFetchWithSentry({\n    fetch(request: Request) {\n      ");
+    if (addOnEnabled.paraglide) {
+        __append("return paraglideMiddleware(request, () => handler.fetch(request))\n      ");
+    }
+    else {
+        __append("return handler.fetch(request)");
+    }
+    __append("\n    },\n  }),\n)\n");
+    return __output;
+}
+const templateRenderers = {
+    "89985167:609": __render_89985167_609,
+};
+export function hasManifestTemplate(template) {
+    return getManifestTemplateKey(template) in templateRenderers;
+}
+export function renderManifestTemplate(template, context) {
+    const key = getManifestTemplateKey(template);
+    const renderer = templateRenderers[key];
+    if (!renderer) {
+        throw new Error(`Template ${key} was not precompiled into the manifest`);
+    }
+    return renderer(context) ?? '';
+}
+export const addOn = {
+    "name": "Vercel",
+    "description": "Deploy to Vercel (Functions, static assets, and Git previews).",
+    "link": "https://vercel.com/docs/frameworks/full-stack/tanstack-start",
+    "phase": "add-on",
+    "modes": [
+        "file-router"
+    ],
+    "type": "deployment",
+    "supportedPackageManagers": [
+        "npm",
+        "yarn",
+        "pnpm",
+        "bun"
+    ],
+    "category": "deploy",
+    "exclusive": [
+        "deploy"
+    ],
+    "color": "#000000",
+    "priority": 140,
+    "partner": {
+        "id": "vercel",
+        "tier": "gold"
+    },
+    "integrations": [
+        {
+            "type": "vite-plugin",
+            "import": "import { nitro } from 'nitro/vite'",
+            "code": "nitro()"
+        }
+    ],
+    "id": "vercel",
+    "version": "0.0.0",
+    "packageAdditions": {
+        "dependencies": {
+            "nitro": "3.0.261211-rc"
+        }
+    },
+    "readme": "## Deploy to Vercel\n\n1. Push this repo to GitHub, GitLab, or Bitbucket\n2. In Vercel, choose **Add New > Project** and import the repo\n3. Keep the detected TanStack Start framework settings\n4. Add production values from `.env.example` under **Settings > Environment Variables**\n5. Deploy\n\nVercel runs the build script and deploys Nitro's output as Vercel Functions and\nstatic assets. The included `vercel.json` makes framework detection explicit.\n\nVariables prefixed with `VITE_` are included in the browser bundle. Keep secrets\nunprefixed so they remain server-only.\n",
+    "readmeIsEjs": false,
+    "files": {
+        "src/server.ts.ejs": "<% if (!addOnEnabled.sentry) { ignoreFile(); return; } -%>\nimport '../instrument.server.mjs'\nimport { wrapFetchWithSentry } from '@sentry/tanstackstart-react'\nimport handler, { createServerEntry } from '@tanstack/react-start/server-entry'\n<% if (addOnEnabled.paraglide) { %>import { paraglideMiddleware } from './paraglide/server.js'\n<% } %>\nexport default createServerEntry(\n  wrapFetchWithSentry({\n    fetch(request: Request) {\n      <% if (addOnEnabled.paraglide) { %>return paraglideMiddleware(request, () => handler.fetch(request))\n      <% } else { %>return handler.fetch(request)<% } %>\n    },\n  }),\n)\n",
+        "vercel.json": "{\n  \"$schema\": \"https://openapi.vercel.sh/vercel.json\",\n  \"framework\": \"tanstack-start\"\n}\n"
+    },
+    "deletedFiles": []
+};

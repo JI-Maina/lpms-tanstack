@@ -1,0 +1,194 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { n as parseDocument, r as stringify } from "./browser-UrGN7Jk0.mjs";
+import { t as resolveProjectContext } from "./project-context-CbhdV_k3.mjs";
+import { t as parseFrontmatter } from "./frontmatter-CYN1FPyA.mjs";
+import { n as isRecord } from "./guards-DQYBd2UB.mjs";
+// src/maintainer/project.ts
+const authoringMarker = "<!-- intent:needs-authoring -->";
+const skillNamePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const recordNames = [
+	"domain_map.yaml",
+	"skill_spec.md",
+	"skill_tree.yaml"
+];
+function projectPath(root, path, checked) {
+	if (!path || path.includes("\\") || path.includes("\0") || path.includes(":")) throw new Error(`Expected a repository-relative path: ${JSON.stringify(path)}`);
+	let current = root;
+	for (const part of path.split("/")) {
+		if (!part || [
+			".",
+			"..",
+			".git",
+			"node_modules"
+		].includes(part)) throw new Error(`Unsafe maintainer path: ${JSON.stringify(path)}`);
+		current = join(current, part);
+		if (checked?.has(current)) continue;
+		try {
+			if (lstatSync(current).isSymbolicLink()) throw new Error(`Maintainer paths cannot use symbolic links: ${path}`);
+			checked?.add(current);
+		} catch (error) {
+			if (error.code !== "ENOENT") throw error;
+		}
+	}
+	return current;
+}
+function runGit(cwd, args, stdio) {
+	return execFileSync("git", [
+		"-c",
+		"core.fsmonitor=false",
+		...args
+	], {
+		cwd,
+		encoding: "utf8",
+		maxBuffer: 33554432,
+		stdio
+	});
+}
+function resolveMaintainerProject(cwd, artifacts) {
+	let root;
+	try {
+		root = resolve(runGit(cwd, ["rev-parse", "--show-toplevel"], [
+			"ignore",
+			"pipe",
+			"pipe"
+		]).trim());
+	} catch {
+		throw new Error("Maintainer commands require a Git working tree.");
+	}
+	const files = runGit(root, [
+		"ls-files",
+		"--cached",
+		"--others",
+		"--exclude-standard",
+		"-z",
+		"--",
+		...recordNames.map((name) => `:(glob)**/${name}`),
+		":(exclude,glob)**/node_modules/**"
+	]);
+	const locations = [...new Set(files.split("\0").filter(Boolean).map(dirname))];
+	if (!artifacts && locations.length > 1) throw new Error(`Multiple planning locations found: ${locations.join(", ")}. Select the established record with --artifacts <directory>.`);
+	artifacts ??= locations[0] ?? (resolveProjectContext({ cwd: root }).isMonorepo ? "_artifacts" : "skills/_artifacts");
+	if (artifacts !== ".") projectPath(root, artifacts);
+	return {
+		root,
+		artifacts
+	};
+}
+function recordPath(project, name, checked) {
+	return projectPath(project.root, join(project.artifacts, name).replaceAll("\\", "/"), checked);
+}
+function readRecord(project, name, changes = [], checked) {
+	const path = recordPath(project, name, checked);
+	const pending = changes.find((change) => change.path === path);
+	const source = existsSync(path) ? readFileSync(path, "utf8") : null;
+	const content = pending?.content ?? source;
+	if (content === null) throw new Error(`Missing ${name}. Run intent maintainer setup.`);
+	const document = parseDocument(content);
+	const parsed = document.toJS();
+	if (document.errors.length || !isRecord(parsed) || !Array.isArray(parsed.skills)) throw new Error(`Invalid ${name}: expected a YAML object with a skills array.`);
+	return {
+		path,
+		source,
+		document
+	};
+}
+function skillEntries(project, tree, checked = /* @__PURE__ */ new Set()) {
+	const entries = tree.document.toJS().skills;
+	const names = /* @__PURE__ */ new Set();
+	const paths = /* @__PURE__ */ new Set();
+	return entries.map((entry) => {
+		if (!isRecord(entry) || typeof entry.name !== "string" || !entry.name || typeof entry.path !== "string" || entry.package !== void 0 && typeof entry.package !== "string") throw new Error("Each skill tree entry requires name, path, and an optional package directory.");
+		const skill = entry;
+		const path = skillPath(project, skill, checked);
+		const identity = typeof skill.slug === "string" ? skill.slug : skill.name;
+		const key = skillKey(skill.package, identity);
+		if (names.has(key) || paths.has(path)) throw new Error(`Duplicate skill identity or path: ${identity}`);
+		names.add(key);
+		paths.add(path);
+		return skill;
+	});
+}
+function skillKey(packageDir, name) {
+	return packageDir ? `${packageDir}:${name}` : name;
+}
+function skillName(entry) {
+	return String(entry.slug ?? entry.name);
+}
+function isMapEntryFor(skill, owner) {
+	if (!isRecord(skill) || skill.slug !== owner.slug) return false;
+	if (!owner.shared) return true;
+	if (!Array.isArray(skill.packages)) return owner.packageDir === void 0;
+	return skill.packages.includes(owner.packageName);
+}
+function isActive(entry) {
+	return !["planned", "retired"].includes(String(entry.status));
+}
+function skillPath(project, entry, checked) {
+	const path = projectPath(project.root, entry.package ? `${entry.package}/${entry.path}` : entry.path, checked);
+	if (basename(path) !== "SKILL.md") throw new Error(`Skill path must end in SKILL.md: ${entry.path}`);
+	return path;
+}
+function createSkillFileCache() {
+	return {
+		frontmatter: /* @__PURE__ */ new Map(),
+		needsAuthoring: /* @__PURE__ */ new Map()
+	};
+}
+function readSkillFrontmatter(path, cache) {
+	if (!cache) return parseFrontmatter(path);
+	if (!cache.frontmatter.has(path)) cache.frontmatter.set(path, parseFrontmatter(path));
+	return cache.frontmatter.get(path);
+}
+function skillNeedsAuthoring(path, cache) {
+	const cached = cache?.needsAuthoring.get(path);
+	if (cached !== void 0) return cached;
+	const needsAuthoring = readFileSync(path, "utf8").includes(authoringMarker);
+	cache?.needsAuthoring.set(path, needsAuthoring);
+	return needsAuthoring;
+}
+function planSetupRecords(project, fsCache, checked) {
+	const { root } = project;
+	const context = resolveProjectContext({
+		cwd: root,
+		fsCache
+	});
+	if (!context.packageRoot) throw new Error("Maintainer setup requires package.json at the library root.");
+	const { packageJson: manifest, error } = fsCache.readPackageJsonResult(context.packageRoot);
+	if (!manifest) throw error ?? /* @__PURE__ */ new Error(`Invalid package.json: ${context.packageRoot}`);
+	const library = {
+		name: manifest.name ?? basename(root),
+		version: manifest.version || void 0
+	};
+	const defaults = {
+		"domain_map.yaml": stringify({
+			library,
+			domains: [],
+			skills: [],
+			gaps: []
+		}),
+		"skill_tree.yaml": stringify({
+			library,
+			generated_from: {
+				domain_map: relative(root, recordPath(project, "domain_map.yaml", checked)).replaceAll("\\", "/"),
+				skill_spec: relative(root, recordPath(project, "skill_spec.md", checked)).replaceAll("\\", "/")
+			},
+			skills: []
+		}),
+		"skill_spec.md": `# ${library.name} skill spec\n\n${authoringMarker}\n\nDescribe the assessed tasks, confirmed decisions, source evidence, and remaining work. Preserve this history as the library changes. Remove the authoring marker after writing this record.\n\n## Coverage and batch history\n`
+	};
+	for (const name of recordNames) if (name.endsWith(".yaml") && existsSync(recordPath(project, name, checked))) readRecord(project, name, [], checked);
+	const changes = [];
+	for (const [name, content] of Object.entries(defaults)) {
+		const path = recordPath(project, name, checked);
+		if (existsSync(path)) continue;
+		changes.push({
+			path,
+			source: null,
+			content
+		});
+	}
+	return changes;
+}
+export { skillNeedsAuthoring as _, planSetupRecords as a, readSkillFrontmatter as c, resolveMaintainerProject as d, runGit as f, skillNamePattern as g, skillName as h, isMapEntryFor as i, recordNames as l, skillKey as m, createSkillFileCache as n, projectPath as o, skillEntries as p, isActive as r, readRecord as s, authoringMarker as t, recordPath as u, skillPath as v };

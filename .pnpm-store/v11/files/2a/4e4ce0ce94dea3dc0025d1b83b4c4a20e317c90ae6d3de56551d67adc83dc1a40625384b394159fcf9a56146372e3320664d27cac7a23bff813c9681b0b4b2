@@ -1,0 +1,19 @@
+import { basenamePath, dirnamePath, joinPaths } from './edge-path.js';
+import type { Environment } from './types.js';
+export interface MemoryEnvironmentOutput {
+    files: Record<string, string>;
+    deletedFiles: Array<string>;
+    commands: Array<{
+        command: string;
+        args: Array<string>;
+    }>;
+}
+export declare function createMemoryEnvironment(returnPathsRelativeTo?: string): {
+    environment: Environment;
+    output: MemoryEnvironmentOutput;
+    paths: {
+        basename: typeof basenamePath;
+        dirname: typeof dirnamePath;
+        join: typeof joinPaths;
+    };
+};

@@ -1,0 +1,12 @@
+// src/shared/cli-error.ts
+const CLI_FAILURE = Symbol("CliFailure");
+function fail(message) {
+	throw {
+		[CLI_FAILURE]: true,
+		message
+	};
+}
+function isCliFailure(value) {
+	return !!value && typeof value === "object" && CLI_FAILURE in value;
+}
+export { isCliFailure as n, fail as t };

@@ -1,0 +1,84 @@
+function __escapeXML(value) {
+    if (value === undefined || value === null) {
+        return '';
+    }
+    return String(value).replace(/[&<>'"]/g, (character) => {
+        switch (character) {
+            case '&':
+                return '&amp;';
+            case '<':
+                return '&lt;';
+            case '>':
+                return '&gt;';
+            case '"':
+                return '&#34;';
+            case "'":
+                return '&#39;';
+            default:
+                return character;
+        }
+    });
+}
+export function getManifestTemplateKey(template) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < template.length; i++) {
+        hash ^= template.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return `${hash.toString(16).padStart(8, '0')}:${template.length}`;
+}
+const templateRenderers = {};
+export function hasManifestTemplate(template) {
+    return getManifestTemplateKey(template) in templateRenderers;
+}
+export function renderManifestTemplate(template, context) {
+    const key = getManifestTemplateKey(template);
+    const renderer = templateRenderers[key];
+    if (!renderer) {
+        throw new Error(`Template ${key} was not precompiled into the manifest`);
+    }
+    return renderer(context) ?? '';
+}
+export const addOn = {
+    "name": "Neon",
+    "description": "Serverless Postgres (auto-scales to zero, branchable per environment).",
+    "link": "https://neon.com",
+    "phase": "add-on",
+    "type": "add-on",
+    "category": "database",
+    "exclusive": [
+        "database"
+    ],
+    "color": "#00E599",
+    "modes": [
+        "file-router"
+    ],
+    "routes": [
+        {
+            "icon": "Database",
+            "url": "/demo/neon",
+            "name": "Neon",
+            "path": "src/routes/demo.neon.tsx",
+            "jsName": "NeonDemo"
+        }
+    ],
+    "integrations": [],
+    "id": "neon",
+    "version": "0.0.0",
+    "packageAdditions": {
+        "dependencies": {
+            "@neondatabase/serverless": "^1.0.2"
+        }
+    },
+    "readme": "## Neon setup\n\nCreate a claimable database and write its connection string to `.env`:\n\n```sh\nnpx neon@9.6.3 claim create --env-pull --file .env\n```\n\nSeed the claimable database from this project directory:\n\n```sh\nnpx neon@9.6.3 psql --role-name neondb_owner -- -f db/init.sql\n```\n\nThis creates the demo table and its three sample todos. Run it once, repeating the script inserts the sample todos again.\n\nFor an existing Neon database, skip creation, set `DATABASE_URL` in `.env` to its connection string, and run `db/init.sql` once in that project's SQL Editor. The SQL Editor requires an owned project, so use the CLI command above before claiming.\n\nStart the app with your package manager's `dev` command.\n\nTo keep a claimable database, run `npx neon@9.6.3 claim accept` before it expires and complete the transfer in the browser. Claiming revokes the temporary database password. Get a fresh connection string from the destination project in the Neon Console, replace `DATABASE_URL` in `.env`, and restart the dev server. `claim accept` does not refresh `.env` for you.\n\nSee https://neon.com/docs/reference/claimable-neon for database setup and claiming.\n",
+    "readmeIsEjs": false,
+    "files": {
+        "_dot_env.example.append": "# Set this to your Neon database connection string.\nDATABASE_URL=\nDATABASE_URL_POOLER=\n",
+        "db/init.sql": "-- Schema for a simple to-do list\nCREATE TABLE IF NOT EXISTS todos (\n    id SERIAL PRIMARY KEY,\n    title VARCHAR(255) NOT NULL,\n    description TEXT,\n    is_completed BOOLEAN DEFAULT FALSE,\n    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n);\n\n-- Initial data for the to-do list\nINSERT INTO todos (title, description, is_completed) VALUES\n('Buy groceries', 'Milk, Bread, Eggs, and Butter', FALSE),\n('Read a book', 'Finish reading \"The Great Gatsby\"', FALSE),\n('Workout', 'Go for a 30-minute run', FALSE);\n",
+        "public/demo-neon.svg": "base64::PHN2ZyB2aWV3Qm94PSIwIDAgMjU2IDI1NiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB3aWR0aD0iMjU2IiBoZWlnaHQ9IjI1NiIgcHJlc2VydmVBc3BlY3RSYXRpbz0ieE1pZFlNaWQiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iYSIgeDE9IjEwMCUiIHgyPSIxMi4wNjklIiB5MT0iMTAwJSIgeTI9IjAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjNjJGNzU1Ii8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjOEZGOTg2IiBzdG9wLW9wYWNpdHk9IjAiLz48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBpZD0iYiIgeDE9IjEwMCUiIHgyPSI0MC42MDMlIiB5MT0iMTAwJSIgeTI9Ijc2Ljg5NyUiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3Atb3BhY2l0eT0iLjkiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMxQTFBMUEiIHN0b3Atb3BhY2l0eT0iMCIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxwYXRoIGZpbGw9IiMwMEUwRDkiIGQ9Ik0wIDQ0LjEzOUMwIDE5Ljc2MiAxOS43NjIgMCA0NC4xMzkgMEgyMTEuODZDMjM2LjIzOCAwIDI1NiAxOS43NjIgMjU2IDQ0LjEzOXYxNDIuNjQ5YzAgMjUuMjE2LTMxLjkxNSAzNi4xNi00Ny4zODggMTYuMjU2bC00OC4zOTItNjIuMjUxdjc1LjQ4NGMwIDIxLjkzOS0xNy43ODQgMzkuNzIzLTM5LjcyMiAzOS43MjNoLTc2LjM2QzE5Ljc2MyAyNTYgMCAyMzYuMjM4IDAgMjExLjg2MVY0NC4xNFptNDQuMTM5LTguODI1Yy00Ljg3OSAwLTguODI1IDMuOTQ2LTguODI1IDguODE4djE2Ny43M2MwIDQuODc4IDMuOTQ2IDguODMxIDguODE4IDguODMxaDc3LjY4OGMyLjQ0IDAgMy4wODctMS45NzcgMy4wODctNC40MTZ2LTEwMS4yMmMwLTI1LjIyMiAzMS45MTQtMzYuMTY2IDQ3LjM5NS0xNi4yNTVsNDguMzkxIDYyLjI0M1Y0NC4xNGMwLTQuODc5LjQ1NS04LjgyNS00LjQxNi04LjgyNUg0NC4xNFoiLz48cGF0aCBmaWxsPSJ1cmwoI2EpIiBkPSJNMCA0NC4xMzlDMCAxOS43NjIgMTkuNzYyIDAgNDQuMTM5IDBIMjExLjg2QzIzNi4yMzggMCAyNTYgMTkuNzYyIDI1NiA0NC4xMzl2MTQyLjY0OWMwIDI1LjIxNi0zMS45MTUgMzYuMTYtNDcuMzg4IDE2LjI1NmwtNDguMzkyLTYyLjI1MXY3NS40ODRjMCAyMS45MzktMTcuNzg0IDM5LjcyMy0zOS43MjIgMzkuNzIzaC03Ni4zNkMxOS43NjMgMjU2IDAgMjM2LjIzOCAwIDIxMS44NjFWNDQuMTRabTQ0LjEzOS04LjgyNWMtNC44NzkgMC04LjgyNSAzLjk0Ni04LjgyNSA4LjgxOHYxNjcuNzNjMCA0Ljg3OCAzLjk0NiA4LjgzMSA4LjgxOCA4LjgzMWg3Ny42ODhjMi40NCAwIDMuMDg3LTEuOTc3IDMuMDg3LTQuNDE2di0xMDEuMjJjMC0yNS4yMjIgMzEuOTE0LTM2LjE2NiA0Ny4zOTUtMTYuMjU1bDQ4LjM5MSA2Mi4yNDNWNDQuMTRjMC00Ljg3OS40NTUtOC44MjUtNC40MTYtOC44MjVINDQuMTRaIi8+PHBhdGggZmlsbD0idXJsKCNiKSIgZmlsbC1vcGFjaXR5PSIuNCIgZD0iTTAgNDQuMTM5QzAgMTkuNzYyIDE5Ljc2MiAwIDQ0LjEzOSAwSDIxMS44NkMyMzYuMjM4IDAgMjU2IDE5Ljc2MiAyNTYgNDQuMTM5djE0Mi42NDljMCAyNS4yMTYtMzEuOTE1IDM2LjE2LTQ3LjM4OCAxNi4yNTZsLTQ4LjM5Mi02Mi4yNTF2NzUuNDg0YzAgMjEuOTM5LTE3Ljc4NCAzOS43MjMtMzkuNzIyIDM5LjcyM2gtNzYuMzZDMTkuNzYzIDI1NiAwIDIzNi4yMzggMCAyMTEuODYxVjQ0LjE0Wm00NC4xMzktOC44MjVjLTQuODc5IDAtOC44MjUgMy45NDYtOC44MjUgOC44MTh2MTY3LjczYzAgNC44NzggMy45NDYgOC44MzEgOC44MTggOC44MzFoNzcuNjg4YzIuNDQgMCAzLjA4Ny0xLjk3NyAzLjA4Ny00LjQxNnYtMTAxLjIyYzAtMjUuMjIyIDMxLjkxNC0zNi4xNjYgNDcuMzk1LTE2LjI1NWw0OC4zOTEgNjIuMjQzVjQ0LjE0YzAtNC44NzkuNDU1LTguODI1LTQuNDE2LTguODI1SDQ0LjE0WiIvPjxwYXRoIGZpbGw9IiM2M0Y2NTUiIGQ9Ik0yMTEuODYxIDBDMjM2LjIzOCAwIDI1NiAxOS43NjIgMjU2IDQ0LjEzOXYxNDIuNjQ5YzAgMjUuMjE2LTMxLjkxNSAzNi4xNi00Ny4zODggMTYuMjU2bC00OC4zOTItNjIuMjUxdjc1LjQ4NGMwIDIxLjkzOS0xNy43ODQgMzkuNzIzLTM5LjcyMiAzOS43MjNhNC40MDkgNC40MDkgMCAwIDAgNC40MDktNC40MDlWMTE1LjA1OGMwLTI1LjIyMyAzMS45MTQtMzYuMTY3IDQ3LjM5NS0xNi4yNTZsNDguMzkxIDYyLjI0M1Y4LjgyNWMwLTQuODcxLTMuOTUzLTguODI1LTguODMyLTguODI1WiIvPjwvc3ZnPg==",
+        "src/db.ts": "import { neon } from '@neondatabase/serverless'\n\nlet client: ReturnType<typeof neon>\n\nexport async function getClient() {\n  if (!process.env.DATABASE_URL) {\n    return undefined\n  }\n  if (!client) {\n    client = await neon(process.env.DATABASE_URL!)\n  }\n  return client\n}\n",
+        "src/routes/demo/neon.tsx": "import { createServerFn } from '@tanstack/react-start'\nimport { createFileRoute, useRouter } from '@tanstack/react-router'\n\nimport { getClient } from '#/db'\n\nconst getTodos = createServerFn({\n  method: 'GET',\n}).handler(async () => {\n  try {\n    const client = await getClient()\n    if (!client) {\n      return undefined\n    }\n    return (await client.query(`SELECT * FROM todos`)) as Array<{\n      id: number\n      title: string\n    }>\n  } catch {\n    return undefined\n  }\n})\n\nconst insertTodo = createServerFn({\n  method: 'POST',\n})\n  .validator((d: { title: string }) => d)\n  .handler(async ({ data }) => {\n    const client = await getClient()\n    if (!client) {\n      return undefined\n    }\n    await client.query(`INSERT INTO todos (title) VALUES ($1)`, [data.title])\n  })\n\nexport const Route = createFileRoute('/demo/neon')({\n  component: App,\n  loader: async () => {\n    const todos = await getTodos()\n    return { todos }\n  },\n})\n\nfunction App() {\n  const { todos } = Route.useLoaderData()\n  const router = useRouter()\n\n  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {\n    e.preventDefault()\n    const formData = new FormData(e.target as HTMLFormElement)\n    const data = Object.fromEntries(formData)\n    await insertTodo({ data: { title: data.title as string } })\n    router.invalidate()\n  }\n\n  if (!todos) {\n    return (\n      <main className=\"demo-page demo-center\">\n        <section className=\"demo-panel w-full max-w-2xl\">\n          <DBConnectionError />\n        </section>\n      </main>\n    )\n  }\n\n  return (\n    <main className=\"demo-page demo-center\">\n      <section className=\"demo-panel w-full max-w-2xl\">\n        <header className=\"mb-8 flex items-center gap-4\">\n          <span className=\"demo-card flex h-14 w-14 items-center justify-center p-3\">\n            <img src=\"/demo-neon.svg\" alt=\"Neon Logo\" className=\"h-8 w-8\" />\n          </span>\n          <div>\n            <p className=\"island-kicker mb-2\">Database</p>\n            <h1 className=\"demo-title\">Neon Demo</h1>\n          </div>\n        </header>\n        {todos && (\n          <>\n            <h2 className=\"demo-section-title mb-4\">Todos</h2>\n            <ul className=\"space-y-3 mb-6\">\n              {todos.map((todo: { id: number; title: string }) => (\n                <li key={todo.id} className=\"demo-list-item\">\n                  <div className=\"flex items-center justify-between\">\n                    <span className=\"font-medium\">{todo.title}</span>\n                    <span className=\"demo-muted text-xs\">#{todo.id}</span>\n                  </div>\n                </li>\n              ))}\n            </ul>\n            <form\n              onSubmit={handleSubmit}\n              className=\"mt-4 flex flex-col gap-2 sm:flex-row\"\n            >\n              <input\n                type=\"text\"\n                name=\"title\"\n                className=\"demo-input min-w-0 flex-1\"\n              />\n              <button type=\"submit\" className=\"demo-button whitespace-nowrap\">\n                Add Todo\n              </button>\n            </form>\n          </>\n        )}\n      </section>\n    </main>\n  )\n}\n\nfunction DBConnectionError() {\n  return (\n    <div className=\"text-center space-y-6\">\n      <div className=\"flex items-center justify-center mb-4\">\n        <svg\n          className=\"w-12 h-12 text-amber-500\"\n          fill=\"none\"\n          stroke=\"currentColor\"\n          viewBox=\"0 0 24 24\"\n          xmlns=\"http://www.w3.org/2000/svg\"\n        >\n          <path\n            strokeLinecap=\"round\"\n            strokeLinejoin=\"round\"\n            strokeWidth=\"2\"\n            d=\"M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z\"\n          />\n        </svg>\n      </div>\n      <h2 className=\"text-2xl font-bold mb-4\">Neon database not connected</h2>\n      <div className=\"demo-card max-w-xl mx-auto text-left\">\n        <ul className=\"space-y-4 text-left list-none\">\n          <li className=\"flex items-start\">\n            <span className=\"demo-pill mr-3 min-w-8 justify-center\">1</span>\n            <div>\n              Create a database with{' '}\n              <code>npx neon@9.6.3 claim create --env-pull --file .env</code>,\n              then seed it once with{' '}\n              <code>\n                npx neon@9.6.3 psql --role-name neondb_owner -- -f db/init.sql\n              </code>\n              .\n            </div>\n          </li>\n          <li className=\"flex items-start\">\n            <span className=\"demo-pill mr-3 min-w-8 justify-center\">2</span>\n            <div>\n              Use <code>DATABASE_URL</code> in <code>.env</code> for the\n              connection string. After claiming the database, replace it with a\n              fresh connection string from the Neon Console. Restart the dev\n              server after changing <code>.env</code>.\n            </div>\n          </li>\n        </ul>\n      </div>\n    </div>\n  )\n}\n"
+    },
+    "deletedFiles": [],
+    "smallLogo": "<svg viewBox=\"0 0 256 256\" xmlns=\"http://www.w3.org/2000/svg\" width=\"256\" height=\"256\" preserveAspectRatio=\"xMidYMid\"><defs><linearGradient id=\"a\" x1=\"100%\" x2=\"12.069%\" y1=\"100%\" y2=\"0%\"><stop offset=\"0%\" stop-color=\"#62F755\"/><stop offset=\"100%\" stop-color=\"#8FF986\" stop-opacity=\"0\"/></linearGradient><linearGradient id=\"b\" x1=\"100%\" x2=\"40.603%\" y1=\"100%\" y2=\"76.897%\"><stop offset=\"0%\" stop-opacity=\".9\"/><stop offset=\"100%\" stop-color=\"#1A1A1A\" stop-opacity=\"0\"/></linearGradient></defs><path fill=\"#00E0D9\" d=\"M0 44.139C0 19.762 19.762 0 44.139 0H211.86C236.238 0 256 19.762 256 44.139v142.649c0 25.216-31.915 36.16-47.388 16.256l-48.392-62.251v75.484c0 21.939-17.784 39.723-39.722 39.723h-76.36C19.763 256 0 236.238 0 211.861V44.14Zm44.139-8.825c-4.879 0-8.825 3.946-8.825 8.818v167.73c0 4.878 3.946 8.831 8.818 8.831h77.688c2.44 0 3.087-1.977 3.087-4.416v-101.22c0-25.222 31.914-36.166 47.395-16.255l48.391 62.243V44.14c0-4.879.455-8.825-4.416-8.825H44.14Z\"/><path fill=\"url(#a)\" d=\"M0 44.139C0 19.762 19.762 0 44.139 0H211.86C236.238 0 256 19.762 256 44.139v142.649c0 25.216-31.915 36.16-47.388 16.256l-48.392-62.251v75.484c0 21.939-17.784 39.723-39.722 39.723h-76.36C19.763 256 0 236.238 0 211.861V44.14Zm44.139-8.825c-4.879 0-8.825 3.946-8.825 8.818v167.73c0 4.878 3.946 8.831 8.818 8.831h77.688c2.44 0 3.087-1.977 3.087-4.416v-101.22c0-25.222 31.914-36.166 47.395-16.255l48.391 62.243V44.14c0-4.879.455-8.825-4.416-8.825H44.14Z\"/><path fill=\"url(#b)\" fill-opacity=\".4\" d=\"M0 44.139C0 19.762 19.762 0 44.139 0H211.86C236.238 0 256 19.762 256 44.139v142.649c0 25.216-31.915 36.16-47.388 16.256l-48.392-62.251v75.484c0 21.939-17.784 39.723-39.722 39.723h-76.36C19.763 256 0 236.238 0 211.861V44.14Zm44.139-8.825c-4.879 0-8.825 3.946-8.825 8.818v167.73c0 4.878 3.946 8.831 8.818 8.831h77.688c2.44 0 3.087-1.977 3.087-4.416v-101.22c0-25.222 31.914-36.166 47.395-16.255l48.391 62.243V44.14c0-4.879.455-8.825-4.416-8.825H44.14Z\"/><path fill=\"#63F655\" d=\"M211.861 0C236.238 0 256 19.762 256 44.139v142.649c0 25.216-31.915 36.16-47.388 16.256l-48.392-62.251v75.484c0 21.939-17.784 39.723-39.722 39.723a4.409 4.409 0 0 0 4.409-4.409V115.058c0-25.223 31.914-36.167 47.395-16.256l48.391 62.243V8.825c0-4.871-3.953-8.825-8.832-8.825Z\"/></svg>"
+};

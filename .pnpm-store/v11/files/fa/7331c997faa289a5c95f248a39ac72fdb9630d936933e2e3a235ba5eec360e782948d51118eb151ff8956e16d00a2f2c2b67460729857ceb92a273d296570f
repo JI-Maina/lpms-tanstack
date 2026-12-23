@@ -1,0 +1,78 @@
+function __escapeXML(value) {
+    if (value === undefined || value === null) {
+        return '';
+    }
+    return String(value).replace(/[&<>'"]/g, (character) => {
+        switch (character) {
+            case '&':
+                return '&amp;';
+            case '<':
+                return '&lt;';
+            case '>':
+                return '&gt;';
+            case '"':
+                return '&#34;';
+            case "'":
+                return '&#39;';
+            default:
+                return character;
+        }
+    });
+}
+export function getManifestTemplateKey(template) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < template.length; i++) {
+        hash ^= template.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return `${hash.toString(16).padStart(8, '0')}:${template.length}`;
+}
+const templateRenderers = {};
+export function hasManifestTemplate(template) {
+    return getManifestTemplateKey(template) in templateRenderers;
+}
+export function renderManifestTemplate(template, context) {
+    const key = getManifestTemplateKey(template);
+    const renderer = templateRenderers[key];
+    if (!renderer) {
+        throw new Error(`Template ${key} was not precompiled into the manifest`);
+    }
+    return renderer(context) ?? '';
+}
+export const addOn = {
+    "name": "Strapi",
+    "description": "Headless CMS with admin UI (self-hosted, content models in TypeScript).",
+    "link": "https://strapi.io/",
+    "phase": "add-on",
+    "type": "add-on",
+    "category": "cms",
+    "color": "#4945FF",
+    "modes": [
+        "file-router"
+    ],
+    "routes": [
+        {
+            "url": "/demo/strapi",
+            "name": "Strapi",
+            "path": "src/routes/demo.strapi.tsx",
+            "jsName": "StrapiDemo"
+        }
+    ],
+    "id": "strapi",
+    "version": "0.0.0",
+    "packageAdditions": {
+        "dependencies": {
+            "@strapi/client": "^1.6.1"
+        }
+    },
+    "readme": "## Setting up Strapi\n\nThe current setup shows an example of how to use Strapi with an articles collection which is part of the example structure & data.\n\n- Create a local running copy of the strapi admin\n\n```bash\npnpm dlx create-strapi@latest my-strapi-project\ncd my-strapi-project\npnpm dev\n```\n\n- Login and publish the example articles to see them on the strapi demo page.\n- Set the `VITE_STRAPI_URL` environment variable in your `.env.local`. (For local it should be http://localhost:1337/api)\n",
+    "readmeIsEjs": false,
+    "files": {
+        "_dot_env.local.append": "# Strapi configuration\nVITE_STRAPI_URL=\"http://localhost:1337/api\"\n",
+        "src/lib/strapiClient.ts": "import { strapi } from \"@strapi/client\";\n\nexport const strapiClient = strapi({\n  baseURL: import.meta.env.VITE_STRAPI_URL,\n});\n\nexport const articles = strapiClient.collection(\"articles\");\n",
+        "src/routes/demo/strapi.tsx": "import { articles } from '../../lib/strapiClient'\nimport { createFileRoute, Link } from '@tanstack/solid-router'\nimport { Show, For } from 'solid-js'\n\nexport const Route = createFileRoute('/demo/strapi')({\n  component: RouteComponent,\n  loader: async () => {\n    const { data: strapiArticles } = await articles.find()\n    return strapiArticles\n  },\n})\n\nfunction RouteComponent() {\n  const strapiArticles = Route.useLoaderData()\n\n  return (\n    <main class=\"demo-page demo-page-wide\">\n      <div>\n        <p class=\"island-kicker mb-2\">CMS</p>\n        <h1 class=\"demo-title mb-8\">Strapi Articles</h1>\n\n        <Show\n          when={strapiArticles() && strapiArticles().length > 0}\n          fallback={<p class=\"demo-muted\">No articles found.</p>}\n        >\n          <div class=\"grid gap-6 md:grid-cols-2 lg:grid-cols-3\">\n            <For each={strapiArticles()}>\n              {(article) => (\n                <Link\n                  to=\"/demo/strapi/$articleId\"\n                  params={{ articleId: article.documentId }}\n                  class=\"block\"\n                >\n                  <article class=\"demo-card h-full cursor-pointer transition hover:-translate-y-0.5\">\n                    <h2 class=\"mb-3 text-xl font-semibold\">\n                      {article.title || 'Untitled'}\n                    </h2>\n\n                    {article.description && (\n                      <p class=\"demo-muted mb-4 leading-relaxed\">\n                        {article.description}\n                      </p>\n                    )}\n\n                    {article.content && (\n                      <p class=\"demo-muted line-clamp-3 leading-relaxed\">\n                        {article.content}\n                      </p>\n                    )}\n\n                    {article.createdAt && (\n                      <p class=\"demo-muted mt-4 text-sm\">\n                        {new Date(article.createdAt).toLocaleDateString()}\n                      </p>\n                    )}\n                  </article>\n                </Link>\n              )}\n            </For>\n          </div>\n        </Show>\n      </div>\n    </main>\n  )\n}\n",
+        "src/routes/demo/strapi_.$articleId.tsx": "import { articles } from '../../lib/strapiClient'\nimport { createFileRoute, Link } from '@tanstack/solid-router'\n\nexport const Route = createFileRoute('/demo/strapi_/$articleId')({\n  component: RouteComponent,\n  loader: async ({ params }) => {\n    const { data: article } = await articles.findOne(params.articleId)\n    return article\n  },\n})\n\nfunction RouteComponent() {\n  const article = Route.useLoaderData()\n\n  return (\n    <main class=\"demo-page\">\n      <div class=\"mx-auto max-w-4xl\">\n        <Link to=\"/demo/strapi\" class=\"mb-6 inline-flex items-center\">\n          <svg\n            xmlns=\"http://www.w3.org/2000/svg\"\n            class=\"h-5 w-5 mr-2\"\n            viewBox=\"0 0 20 20\"\n            fill=\"currentColor\"\n          >\n            <path\n              fillRule=\"evenodd\"\n              d=\"M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z\"\n              clipRule=\"evenodd\"\n            />\n          </svg>\n          Back to Articles\n        </Link>\n\n        <article class=\"demo-panel\">\n          <h1 class=\"demo-title mb-4\">{article()?.title || 'Untitled'}</h1>\n\n          {article()?.createdAt && (\n            <p class=\"demo-muted mb-6 text-sm\">\n              Published on{' '}\n              {new Date(\n                article()?.createdAt || article()?.attributes?.createdAt,\n              ).toLocaleDateString('en-US', {\n                year: 'numeric',\n                month: 'long',\n                day: 'numeric',\n              })}\n            </p>\n          )}\n\n          {article()?.description && (\n            <div class=\"mb-6\">\n              <h2 class=\"demo-section-title mb-3\">Description</h2>\n              <p class=\"demo-muted leading-relaxed\">\n                {article()?.description || article()?.attributes?.description}\n              </p>\n            </div>\n          )}\n\n          {article()?.content && (\n            <div>\n              <h2 class=\"demo-section-title mb-3\">Content</h2>\n              <div class=\"demo-muted whitespace-pre-wrap leading-relaxed\">\n                {article()?.content}\n              </div>\n            </div>\n          )}\n        </article>\n      </div>\n    </main>\n  )\n}\n"
+    },
+    "deletedFiles": [],
+    "smallLogo": "<svg width=\"600\" height=\"600\" viewBox=\"0 0 600 600\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n<path d=\"M0 208C0 109.948 0 60.9218 30.4609 30.4609C60.9218 0 109.948 0 208 0H392C490.052 0 539.078 0 569.539 30.4609C600 60.9218 600 109.948 600 208V392C600 490.052 600 539.078 569.539 569.539C539.078 600 490.052 600 392 600H208C109.948 600 60.9218 600 30.4609 569.539C0 539.078 0 490.052 0 392V208Z\" fill=\"#4945FF\"/>\n<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M414 182H212V285H315V388H418V186C418 183.791 416.209 182 414 182Z\" fill=\"white\"/>\n<rect x=\"311\" y=\"285\" width=\"4\" height=\"4\" fill=\"white\"/>\n<path d=\"M212 285H311C313.209 285 315 286.791 315 289V388H216C213.791 388 212 386.209 212 384V285Z\" fill=\"#9593FF\"/>\n<path d=\"M315 388H418L318.414 487.586C317.154 488.846 315 487.953 315 486.172V388Z\" fill=\"#9593FF\"/>\n<path d=\"M212 285H113.828C112.046 285 111.154 282.846 112.414 281.586L212 182V285Z\" fill=\"#9593FF\"/>\n</svg>\n"
+};

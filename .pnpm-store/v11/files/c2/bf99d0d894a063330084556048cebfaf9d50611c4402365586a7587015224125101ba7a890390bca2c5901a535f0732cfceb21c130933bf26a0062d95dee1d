@@ -1,0 +1,305 @@
+import { dirname, join } from "node:path";
+import { n as isRecord, r as stringArray, t as errorMessage } from "./guards-DQYBd2UB.mjs";
+import { n as isWithinOrEqual } from "./paths-DHxgmy6K.mjs";
+import { r as getPackageShortName } from "./use-Irmrihcz.mjs";
+import { s as readPackageJson } from "./project-context-CbhdV_k3.mjs";
+// src/core/skill-sources.ts
+const MAX_PACKAGE_PATTERN_LENGTH = 200;
+var SkillSourcesParseError = class extends Error {
+	constructor(issues) {
+		super(formatIssues(issues));
+		this.name = "SkillSourcesParseError";
+		this.issues = issues;
+	}
+};
+/**
+* Strictness is fail-whole-list: every malformed entry is collected and
+* reported together, and a single bad entry rejects the entire list rather
+* than silently applying a partial allowlist.
+*/
+function parseSkillSources(value) {
+	if (value === void 0 || value === null) return { mode: "absent" };
+	if (!Array.isArray(value)) throw new SkillSourcesParseError([{
+		raw: null,
+		message: `intent.skills must be an array of source strings, received ${describeType(value)}.`
+	}]);
+	if (value.length === 0) return { mode: "empty" };
+	const issues = [];
+	const sources = [];
+	const seenRaw = /* @__PURE__ */ new Set();
+	const seenIdentity = /* @__PURE__ */ new Set();
+	let allowAll = false;
+	for (const entry of value) {
+		if (typeof entry !== "string") {
+			issues.push({
+				raw: null,
+				message: `Entry must be a string, received ${describeType(entry)}.`
+			});
+			continue;
+		}
+		if (seenRaw.has(entry)) {
+			issues.push({
+				raw: entry,
+				message: "Duplicate entry."
+			});
+			continue;
+		}
+		seenRaw.add(entry);
+		const trimmed = entry.trim();
+		if (trimmed === "") {
+			issues.push({
+				raw: entry,
+				message: "Entry is empty."
+			});
+			continue;
+		}
+		if (entry === "*") {
+			allowAll = true;
+			continue;
+		}
+		if (trimmed === "*") {
+			issues.push({
+				raw: entry,
+				message: "The \"*\" wildcard must be the exact entry \"*\"."
+			});
+			continue;
+		}
+		const parsed = parseEntry(entry, trimmed);
+		if ("message" in parsed) {
+			issues.push(parsed);
+			continue;
+		}
+		const selector = "pattern" in parsed ? parsed.pattern : parsed.id;
+		const skill = "skill" in parsed ? parsed.skill : void 0;
+		const identity = `${parsed.kind}\u0000${selector}\u0000${skill ?? ""}`;
+		if (seenIdentity.has(identity)) continue;
+		seenIdentity.add(identity);
+		sources.push(parsed);
+	}
+	if (issues.length > 0) throw new SkillSourcesParseError(issues);
+	if (allowAll) return { mode: "allow-all" };
+	return {
+		mode: "explicit",
+		sources
+	};
+}
+function parseEntry(raw, trimmed) {
+	const hashIndex = trimmed.indexOf("#");
+	const colon = (hashIndex === -1 ? trimmed : trimmed.slice(0, hashIndex)).indexOf(":");
+	if (colon === -1) return packageSource(raw, trimmed, "npm");
+	const prefix = trimmed.slice(0, colon);
+	const rest = trimmed.slice(colon + 1).trim();
+	switch (prefix) {
+		case "workspace":
+			if (rest === "") return {
+				raw,
+				message: `Workspace source "${trimmed}" is missing a package name.`
+			};
+			return packageSource(raw, rest, "workspace");
+		case "git": return {
+			raw,
+			message: `Git source "${trimmed}" is not supported.`
+		};
+		default: return {
+			raw,
+			message: `Unknown source prefix "${prefix}" in "${trimmed}".`
+		};
+	}
+}
+function packageSource(raw, selector, kind) {
+	const hashIndex = selector.indexOf("#");
+	if (hashIndex === -1) {
+		const invalid = validateId(selector);
+		if (invalid) return {
+			raw,
+			message: `Invalid ${kind} source "${raw.trim()}": ${invalid}`
+		};
+		if (!selector.includes("*")) return {
+			raw,
+			id: selector,
+			kind
+		};
+		if (selector.length > MAX_PACKAGE_PATTERN_LENGTH) return {
+			raw,
+			message: `package pattern is too long: ${selector.length} characters. Maximum is ${MAX_PACKAGE_PATTERN_LENGTH}.`
+		};
+		return {
+			raw,
+			pattern: selector,
+			kind
+		};
+	}
+	const id = selector.slice(0, hashIndex);
+	const skill = selector.slice(hashIndex + 1);
+	const invalidId = validateId(id);
+	if (invalidId) return {
+		raw,
+		message: invalidId
+	};
+	if (id.includes("*")) return {
+		raw,
+		message: "exact package selectors cannot contain \"*\"."
+	};
+	const invalidSkill = validateSkill(skill);
+	if (invalidSkill) return {
+		raw,
+		message: invalidSkill
+	};
+	if (skill.includes("#")) return {
+		raw,
+		message: "skill names cannot contain \"#\"."
+	};
+	if (skill.includes("*")) return {
+		raw,
+		message: "exact skill selectors cannot contain \"*\"."
+	};
+	return {
+		raw,
+		id,
+		kind,
+		skill
+	};
+}
+function validateId(id) {
+	if (id === "") return "package name is empty.";
+	if (/\s/.test(id)) return "package names cannot contain whitespace.";
+	if (id.includes(":")) return "package names cannot contain \":\".";
+	return null;
+}
+function validateSkill(skill) {
+	if (skill === "") return "skill name is empty.";
+	if (/\s/.test(skill)) return "skill names cannot contain whitespace.";
+	return null;
+}
+function describeType(value) {
+	if (value === null) return "null";
+	return Array.isArray(value) ? "array" : typeof value;
+}
+function formatIssues(issues) {
+	return ["Invalid intent.skills configuration:", ...issues.map((issue) => issue.raw === null ? `  - ${issue.message}` : `  - "${issue.raw}": ${issue.message}`)].join("\n");
+}
+// src/core/excludes.ts
+const MAX_EXCLUDE_PATTERN_LENGTH = 200;
+const PACKAGE_NAME_BOUNDARY = /[^a-zA-Z0-9_.-]/;
+function normalizeExcludePatterns(value) {
+	return stringArray(value).map((pattern) => pattern.trim()).filter(Boolean);
+}
+function readPackageExcludes(dir, fsCache) {
+	const intent = readPackageJson(dir, fsCache)?.intent;
+	if (!isRecord(intent)) return [];
+	const exclude = intent.exclude;
+	if (exclude === void 0 || exclude === null) return [];
+	if (!Array.isArray(exclude) || exclude.some((entry) => typeof entry !== "string")) {
+		const manifestPath = join(dir, "package.json");
+		throw new Error(`Invalid Intent policy manifest ${manifestPath}: intent.exclude must be an array of strings.`);
+	}
+	const patterns = normalizeExcludePatterns(exclude);
+	assertPatternsCompile(patterns, `Invalid Intent policy manifest ${join(dir, "package.json")}`);
+	return patterns;
+}
+function assertPatternsCompile(patterns, sourceLabel) {
+	try {
+		compileExcludePatterns(patterns);
+	} catch (error) {
+		throw new Error(`${sourceLabel}: ${errorMessage(error)}`);
+	}
+}
+function getConfigDirs(cwd, context) {
+	const root = context.workspaceRoot ?? context.packageRoot ?? cwd;
+	const dirs = [];
+	let dir = cwd;
+	while (isWithinOrEqual(dir, root)) {
+		dirs.push(dir);
+		if (dir === root) break;
+		const next = dirname(dir);
+		if (next === dir) break;
+		dir = next;
+	}
+	return dirs;
+}
+function getConfigExcludePatterns(cwd, context, fsCache) {
+	return [...getConfigDirs(cwd, context)].reverse().flatMap((dir) => readPackageExcludes(dir, fsCache));
+}
+function getEffectiveExcludePatterns(options, context, fsCache) {
+	const optionPatterns = normalizeExcludePatterns(options.exclude);
+	assertPatternsCompile(optionPatterns, "Invalid Intent exclude option");
+	return [...getConfigExcludePatterns(context.cwd, context, fsCache), ...optionPatterns];
+}
+function assertPatternLength(pattern) {
+	if (pattern.length > MAX_EXCLUDE_PATTERN_LENGTH) throw new Error(`Intent exclude pattern is too long: ${pattern.length} characters. Maximum is ${MAX_EXCLUDE_PATTERN_LENGTH}.`);
+}
+function assertValidSegment(pattern, invalid) {
+	if (invalid) throw new Error(`Intent exclude pattern "${pattern}" is invalid: ${invalid}`);
+}
+function compileWildcardPattern(segment) {
+	const firstStar = segment.indexOf("*");
+	if (firstStar === -1) return (value) => value === segment;
+	const lastStar = segment.lastIndexOf("*");
+	const prefix = segment.slice(0, firstStar);
+	const suffix = segment.slice(lastStar + 1);
+	const middleParts = segment.slice(firstStar + 1, lastStar).split("*").filter(Boolean);
+	return (value) => {
+		const suffixStart = value.length - suffix.length;
+		if (suffixStart < prefix.length) return false;
+		if (!value.startsWith(prefix) || !value.endsWith(suffix)) return false;
+		let searchFrom = prefix.length;
+		for (const part of middleParts) {
+			const partStart = value.indexOf(part, searchFrom);
+			if (partStart === -1) return false;
+			searchFrom = partStart + part.length;
+		}
+		return searchFrom <= suffixStart;
+	};
+}
+function compileExcludePatterns(patterns) {
+	return patterns.map((pattern) => {
+		assertPatternLength(pattern);
+		const hashIndex = pattern.indexOf("#");
+		if (hashIndex === -1) {
+			assertValidSegment(pattern, validateId(pattern));
+			return {
+				pattern,
+				matchesPackage: compileWildcardPattern(pattern)
+			};
+		}
+		const packageSegment = pattern.slice(0, hashIndex);
+		const skillSegment = pattern.slice(hashIndex + 1);
+		assertValidSegment(pattern, validateId(packageSegment) ?? validateSkill(skillSegment));
+		if (skillSegment.replace(/\*+/g, "*") === "*") return {
+			pattern,
+			matchesPackage: compileWildcardPattern(packageSegment)
+		};
+		return {
+			pattern,
+			matchesPackage: compileWildcardPattern(packageSegment),
+			matchesSkill: compileWildcardPattern(skillSegment)
+		};
+	});
+}
+function isPackageExcluded(packageName, matchers) {
+	return matchers.some((matcher) => matcher.matchesSkill === void 0 && matcher.matchesPackage(packageName));
+}
+function skillNameVariants(packageName, skillName) {
+	const prefix = `${getPackageShortName(packageName)}/`;
+	if (skillName.startsWith(prefix)) return [skillName, skillName.slice(prefix.length)];
+	return [skillName, `${prefix}${skillName}`];
+}
+function isSkillExcluded(packageName, skillName, matchers) {
+	const variants = skillNameVariants(packageName, skillName);
+	return matchers.some((matcher) => {
+		if (!matcher.matchesPackage(packageName)) return false;
+		if (matcher.matchesSkill === void 0) return true;
+		return variants.some((variant) => matcher.matchesSkill(variant));
+	});
+}
+function warningMentionsPackage(warning, packageName) {
+	let idx = warning.indexOf(packageName);
+	while (idx !== -1) {
+		const before = warning[idx - 1];
+		const after = warning[idx + packageName.length];
+		if ((before === void 0 || PACKAGE_NAME_BOUNDARY.test(before)) && (after === void 0 || PACKAGE_NAME_BOUNDARY.test(after))) return true;
+		idx = warning.indexOf(packageName, idx + packageName.length);
+	}
+	return false;
+}
+export { isPackageExcluded as a, parseSkillSources as c, getEffectiveExcludePatterns as i, compileWildcardPattern as n, isSkillExcluded as o, getConfigDirs as r, warningMentionsPackage as s, compileExcludePatterns as t };

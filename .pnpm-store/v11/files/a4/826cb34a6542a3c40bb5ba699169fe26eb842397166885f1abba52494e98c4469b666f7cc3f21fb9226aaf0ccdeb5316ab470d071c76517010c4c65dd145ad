@@ -1,0 +1,93 @@
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { i as getEffectiveExcludePatterns, t as compileExcludePatterns } from "./excludes-DYXNG7JI.mjs";
+import { t as resolveProjectContext } from "./project-context-CbhdV_k3.mjs";
+import { t as fail } from "./cli-error-Dm65Anzs.mjs";
+import { t as errorMessage } from "./guards-DQYBd2UB.mjs";
+import { i as writePreparedPackageSkillsUpdate, r as readPackageExcludes, t as preparePackageExcludeUpdate } from "./package-json-DwDdqHoS.mjs";
+// src/commands/exclude.ts
+function normalizeAction(action) {
+	if (!action) return "list";
+	if (action === "list" || action === "add" || action === "remove") return action;
+	fail(`Unknown exclude action: ${action}. Expected list, add, or remove.`);
+}
+function readConfiguredExcludes(packageJsonPath) {
+	return readPackageExcludes(packageJsonPath).map((entry) => entry.trim()).filter(Boolean);
+}
+function readInheritedExcludes(cwd) {
+	const parentContext = {
+		...resolveProjectContext({ cwd }),
+		cwd: dirname(cwd)
+	};
+	return getEffectiveExcludePatterns({}, parentContext);
+}
+function writeConfiguredExcludes(packageJsonPath, excludes) {
+	const update = preparePackageExcludeUpdate(packageJsonPath, excludes);
+	writePreparedPackageSkillsUpdate(update);
+}
+function normalizePattern(pattern, action) {
+	const trimmed = pattern?.trim();
+	if (!trimmed) fail(`Missing exclude pattern. Expected: intent exclude ${action} <pattern>`);
+	return trimmed;
+}
+function validatePattern(pattern) {
+	try {
+		compileExcludePatterns([pattern]);
+	} catch (err) {
+		fail(`Invalid exclude pattern "${pattern}": ${errorMessage(err)}`);
+	}
+}
+function printExcludesAsJson(excludes) {
+	console.log(JSON.stringify(excludes, null, 2));
+}
+function printExcludeList(excludes, inheritedExcludes) {
+	const scope = inheritedExcludes.length > 0 ? " in this package.json" : "";
+	if (excludes.length === 0) console.log(`No excludes configured${scope}.`);
+	else {
+		console.log(`Configured excludes${scope}:`);
+		for (const pattern of excludes) console.log(`- ${pattern}`);
+	}
+	if (inheritedExcludes.length === 0) return;
+	console.log("Inherited from a parent package.json (also applied here):");
+	for (const pattern of inheritedExcludes) console.log(`- ${pattern}`);
+}
+function runExcludeCommand(actionArg, patternArg, options) {
+	const action = normalizeAction(actionArg);
+	const cwd = process.cwd();
+	const packageJsonPath = join(cwd, "package.json");
+	if (!existsSync(packageJsonPath)) fail(`No package.json found in ${cwd}`);
+	const currentExcludes = readConfiguredExcludes(packageJsonPath);
+	if (action === "list") {
+		if (patternArg) fail("Unexpected pattern for list. Use: intent exclude list [--json]");
+		if (options.json) {
+			printExcludesAsJson(currentExcludes);
+			return;
+		}
+		printExcludeList(currentExcludes, readInheritedExcludes(cwd));
+		return;
+	}
+	const pattern = normalizePattern(patternArg, action);
+	validatePattern(pattern);
+	const report = (excludes, message) => {
+		if (options.json) printExcludesAsJson(excludes);
+		else console.log(message);
+	};
+	if (action === "add") {
+		if (currentExcludes.includes(pattern)) {
+			report(currentExcludes, `Exclude pattern "${pattern}" is already configured.`);
+			return;
+		}
+		const updated = [...currentExcludes, pattern];
+		writeConfiguredExcludes(packageJsonPath, updated);
+		report(updated, `Added exclude pattern "${pattern}" to package.json intent.exclude.`);
+		return;
+	}
+	const updated = currentExcludes.filter((value) => value !== pattern);
+	if (updated.length === currentExcludes.length) {
+		report(currentExcludes, `Exclude pattern "${pattern}" is not configured.`);
+		return;
+	}
+	writeConfiguredExcludes(packageJsonPath, updated);
+	report(updated, `Removed exclude pattern "${pattern}" from package.json intent.exclude.`);
+}
+export { runExcludeCommand };

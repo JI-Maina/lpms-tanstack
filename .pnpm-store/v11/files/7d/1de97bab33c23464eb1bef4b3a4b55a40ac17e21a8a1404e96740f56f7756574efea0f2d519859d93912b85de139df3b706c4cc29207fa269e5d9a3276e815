@@ -1,0 +1,85 @@
+function __escapeXML(value) {
+    if (value === undefined || value === null) {
+        return '';
+    }
+    return String(value).replace(/[&<>'"]/g, (character) => {
+        switch (character) {
+            case '&':
+                return '&amp;';
+            case '<':
+                return '&lt;';
+            case '>':
+                return '&gt;';
+            case '"':
+                return '&#34;';
+            case "'":
+                return '&#39;';
+            default:
+                return character;
+        }
+    });
+}
+export function getManifestTemplateKey(template) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < template.length; i++) {
+        hash ^= template.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return `${hash.toString(16).padStart(8, '0')}:${template.length}`;
+}
+const templateRenderers = {};
+export function hasManifestTemplate(template) {
+    return getManifestTemplateKey(template) in templateRenderers;
+}
+export function renderManifestTemplate(template, context) {
+    const key = getManifestTemplateKey(template);
+    const renderer = templateRenderers[key];
+    if (!renderer) {
+        throw new Error(`Template ${key} was not precompiled into the manifest`);
+    }
+    return renderer(context) ?? '';
+}
+export const addOn = {
+    "name": "Railway",
+    "description": "Deploy to Railway (full-stack PaaS for Node + databases).",
+    "link": "https://railway.com/",
+    "phase": "add-on",
+    "modes": [
+        "file-router",
+        "code-router"
+    ],
+    "type": "deployment",
+    "category": "deploy",
+    "exclusive": [
+        "deploy"
+    ],
+    "color": "#9B4DCA",
+    "priority": 160,
+    "partner": {
+        "id": "railway",
+        "tier": "gold"
+    },
+    "deletedFiles": [
+        "nixpacks.toml"
+    ],
+    "integrations": [
+        {
+            "type": "vite-plugin",
+            "import": "import { nitro } from 'nitro/vite'",
+            "code": "nitro()"
+        }
+    ],
+    "id": "railway",
+    "version": "0.0.0",
+    "packageAdditions": {
+        "scripts": {
+            "start": "node .output/server/index.mjs"
+        },
+        "dependencies": {
+            "nitro": "3.0.261211-rc"
+        }
+    },
+    "readme": "## Deploy to Railway\n\nRailway's Railpack builder detects the project's package manager and package\nscripts automatically.\n\n1. Push this repo to GitHub\n2. Visit https://railway.com/new and create a project from your repo\n3. In the **Variables** tab, add the entries from `.env.example` with their production values\n4. Deploy, then open **Networking** and select **Generate Domain**\n\nRailpack runs the project's build script and starts the generated Nitro server\nwith `node .output/server/index.mjs`. The server handles SSR, server functions,\nAPI routes, and static assets.\n\nNeed a database? Add one from the Railway project canvas, then connect it to the\napp with a Railway reference variable. The variable name and value depend on the\ndatabase service you choose.\n",
+    "readmeIsEjs": false,
+    "files": {}
+};

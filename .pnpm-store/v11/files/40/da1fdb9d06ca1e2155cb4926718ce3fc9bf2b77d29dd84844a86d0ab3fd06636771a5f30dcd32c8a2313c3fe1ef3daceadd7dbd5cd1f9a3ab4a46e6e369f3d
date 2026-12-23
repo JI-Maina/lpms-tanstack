@@ -1,0 +1,100 @@
+type TemplateRecord = Record<string, any>;
+type TemplateAddOn = TemplateRecord & {
+    integrations?: Array<TemplateRecord>;
+    routes?: Array<TemplateRecord>;
+};
+type TemplateRenderContext = {
+    [key: string]: any;
+    packageManager: any;
+    projectName: any;
+    bundler: any;
+    typescript: any;
+    tailwind: any;
+    blank: any;
+    js: any;
+    jsx: any;
+    fileRouter: any;
+    codeRouter: any;
+    routerOnly: any;
+    includeExamples: any;
+    addOnEnabled: Record<string, any>;
+    addOnOption: Record<string, any>;
+    addOns: Array<TemplateAddOn>;
+    integrations: Array<TemplateRecord>;
+    routes: Array<TemplateRecord>;
+    getPackageManagerAddScript: (...args: Array<any>) => string;
+    getPackageManagerRunScript: (...args: Array<any>) => string;
+    getPackageManagerExecuteScript: (...args: Array<any>) => string;
+    relativePath: (...args: Array<any>) => string;
+    integrationImportContent: (...args: Array<any>) => string;
+    integrationImportCode: (...args: Array<any>) => string | undefined;
+    renderTemplate: (content: string) => string;
+    ignoreFile: () => never;
+};
+export declare function getManifestTemplateKey(template: string): string;
+export declare function hasManifestTemplate(template: string): boolean;
+export declare function renderManifestTemplate(template: string, context: TemplateRenderContext): string;
+export declare const addOn: {
+    name: string;
+    description: string;
+    link: string;
+    phase: "add-on";
+    type: "add-on";
+    category: "database";
+    exclusive: ("database" | "orm")[];
+    color: string;
+    priority: number;
+    modes: string[];
+    routes: {
+        url: string;
+        name: string;
+        path: string;
+        jsName: string;
+    }[];
+    integrations: {
+        type: string;
+        path: string;
+        jsName: string;
+    }[];
+    envVars: ({
+        name: string;
+        description: string;
+        required: false;
+        secret: false;
+        file: ".env.local";
+    } | {
+        name: string;
+        description: string;
+        required: true;
+        secret: false;
+        file: ".env.local";
+    })[];
+    id: string;
+    version: string;
+    packageAdditions: {
+        dependencies: {
+            "@convex-dev/react-query": string;
+            convex: string;
+            "lucide-react": string;
+        };
+    };
+    readme: string;
+    readmeIsEjs: true;
+    files: {
+        "_dot_cursorrules.append": string;
+        "_dot_env.local.append": string;
+        "convex/_generated/api.d.ts": string;
+        "convex/_generated/api.js": string;
+        "convex/_generated/dataModel.d.ts": string;
+        "convex/_generated/server.d.ts": string;
+        "convex/_generated/server.js": string;
+        "convex/schema.ts": string;
+        "convex/todos.ts": string;
+        "convex/tsconfig.json": string;
+        "src/integrations/convex/provider.tsx": string;
+        "src/routes/demo/convex.tsx": string;
+    };
+    deletedFiles: never[];
+    smallLogo: string;
+};
+export {};

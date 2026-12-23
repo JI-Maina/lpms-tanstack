@@ -1,0 +1,2 @@
+import type { AddOn } from '@tanstack/create';
+export declare function orderAddOnsForPartnerPlacement(addOns: Array<AddOn>, surface: string, sessionSeed?: `${string}-${string}-${string}-${string}-${string}`): AddOn[];

@@ -1,0 +1,90 @@
+type TemplateRecord = Record<string, any>;
+type TemplateAddOn = TemplateRecord & {
+    integrations?: Array<TemplateRecord>;
+    routes?: Array<TemplateRecord>;
+};
+type TemplateRenderContext = {
+    [key: string]: any;
+    packageManager: any;
+    projectName: any;
+    bundler: any;
+    typescript: any;
+    tailwind: any;
+    blank: any;
+    js: any;
+    jsx: any;
+    fileRouter: any;
+    codeRouter: any;
+    routerOnly: any;
+    includeExamples: any;
+    addOnEnabled: Record<string, any>;
+    addOnOption: Record<string, any>;
+    addOns: Array<TemplateAddOn>;
+    integrations: Array<TemplateRecord>;
+    routes: Array<TemplateRecord>;
+    getPackageManagerAddScript: (...args: Array<any>) => string;
+    getPackageManagerRunScript: (...args: Array<any>) => string;
+    getPackageManagerExecuteScript: (...args: Array<any>) => string;
+    relativePath: (...args: Array<any>) => string;
+    integrationImportContent: (...args: Array<any>) => string;
+    integrationImportCode: (...args: Array<any>) => string | undefined;
+    renderTemplate: (content: string) => string;
+    ignoreFile: () => never;
+};
+export declare function getManifestTemplateKey(template: string): string;
+export declare function hasManifestTemplate(template: string): boolean;
+export declare function renderManifestTemplate(template: string, context: TemplateRenderContext): string;
+export declare const addOn: {
+    name: string;
+    description: string;
+    phase: "add-on";
+    type: "add-on";
+    category: "orm";
+    exclusive: "orm"[];
+    color: string;
+    priority: number;
+    partner: {
+        id: string;
+        tier: "bronze";
+    };
+    link: string;
+    modes: string[];
+    postInitSpecialSteps: string[];
+    options: {
+        database: {
+            type: "select";
+            label: string;
+            description: string;
+            default: string;
+            options: {
+                value: string;
+                label: string;
+            }[];
+        };
+    };
+    routes: {
+        icon: string;
+        url: string;
+        name: string;
+        path: string;
+        jsName: string;
+    }[];
+    id: string;
+    version: string;
+    packageAdditions: {};
+    packageTemplate: string;
+    readmeIsEjs: false;
+    files: {
+        "_dot_env.local.append.ejs": string;
+        "prisma/schema.prisma.ejs": string;
+        "prisma/seed.ts.ejs": string;
+        "prisma.config.ts.ejs": string;
+        "public/prisma.svg": string;
+        "src/database-url.ts.ejs": string;
+        "src/db.ts.ejs": string;
+        "src/routes/demo/prisma.tsx.ejs": string;
+    };
+    deletedFiles: never[];
+    smallLogo: string;
+};
+export {};

@@ -1,0 +1,159 @@
+import { join } from "node:path";
+import { a as createFsIdentityCache, n as isWithinOrEqual, o as nodeReadFs } from "./paths-DHxgmy6K.mjs";
+import { n as isRecord } from "./guards-DQYBd2UB.mjs";
+// src/shared/skill-files.ts
+/**
+* Recursively find all SKILL.md files under a directory. A symlinked
+* directory is walked like a real one, as a symlinked SKILL.md is returned
+* like a real one; a caller that reads a file checks that it stays inside
+* its package. A directory that cannot be read is skipped; `onUnreadableDir`
+* is told about it, and without one the skip is silent.
+*/
+function findSkillFiles(dir, fs = nodeReadFs, onUnreadableDir) {
+	const files = [];
+	collectSkillFiles(dir, fs, files, [], /* @__PURE__ */ new Set(), onUnreadableDir);
+	return files;
+}
+/**
+* Returns the real directories that links were followed from on the way down,
+* `dir` included, or null for a link the walk must not follow: it dangles, or
+* its target holds one of those directories and so leads back to the same
+* link without end, or an earlier link of this walk already led there. Links
+* that branch and rejoin would otherwise walk the target once per path.
+*/
+function followDirectoryLink(dir, linkPath, fs, linkOrigins, followedTargets) {
+	let realDir;
+	let realTarget;
+	try {
+		realDir = fs.realpathSync.native(dir);
+		realTarget = fs.realpathSync.native(linkPath);
+	} catch {
+		return null;
+	}
+	const originsBelowLink = [...linkOrigins, realDir];
+	if (originsBelowLink.some((origin) => isWithinOrEqual(origin, realTarget)) || followedTargets.has(realTarget)) return null;
+	followedTargets.add(realTarget);
+	return originsBelowLink;
+}
+function collectSkillFiles(dir, fs, files, linkOrigins, followedTargets, onUnreadableDir) {
+	let entries;
+	try {
+		entries = fs.readdirSync(dir, {
+			withFileTypes: true,
+			encoding: "utf8"
+		});
+	} catch (error) {
+		const code = error.code;
+		if (code !== "ENOENT" && code !== "ENOTDIR") onUnreadableDir?.(dir, error);
+		return;
+	}
+	for (const entry of entries) {
+		const fullPath = join(dir, entry.name);
+		if (entry.isDirectory()) collectSkillFiles(fullPath, fs, files, linkOrigins, followedTargets, onUnreadableDir);
+		else if (entry.name === "SKILL.md") files.push(fullPath);
+		else if (entry.isSymbolicLink()) {
+			const originsBelowLink = followDirectoryLink(dir, fullPath, fs, linkOrigins, followedTargets);
+			if (originsBelowLink) collectSkillFiles(fullPath, fs, files, originsBelowLink, followedTargets, onUnreadableDir);
+		}
+	}
+}
+/**
+* Like `findSkillFiles`, but stops at the first SKILL.md found instead of
+* enumerating the whole tree.
+*/
+function hasAnySkillFile(dir, linkOrigins = [], followedTargets = /* @__PURE__ */ new Set()) {
+	let entries;
+	try {
+		entries = nodeReadFs.readdirSync(dir, {
+			withFileTypes: true,
+			encoding: "utf8"
+		});
+	} catch {
+		return false;
+	}
+	for (const entry of entries) {
+		const fullPath = join(dir, entry.name);
+		if (entry.isDirectory()) {
+			if (hasAnySkillFile(fullPath, linkOrigins, followedTargets)) return true;
+		} else if (entry.name === "SKILL.md") return true;
+		else if (entry.isSymbolicLink()) {
+			const originsBelowLink = followDirectoryLink(dir, fullPath, nodeReadFs, linkOrigins, followedTargets);
+			if (originsBelowLink && hasAnySkillFile(fullPath, originsBelowLink, followedTargets)) return true;
+		}
+	}
+	return false;
+}
+// src/discovery/fs-cache.ts
+function createIntentFsCache() {
+	const packageJsonCache = /* @__PURE__ */ new Map();
+	const skillFilesCache = /* @__PURE__ */ new Map();
+	let activeFs = nodeReadFs;
+	const getFsIdentity = createFsIdentityCache(() => activeFs);
+	const stats = {
+		packageJsonReadCount: 0,
+		packageJsonCacheHits: 0
+	};
+	function readPackageJsonResult(dir) {
+		const key = getFsIdentity(dir);
+		const cached = packageJsonCache.get(key);
+		if (cached) {
+			stats.packageJsonCacheHits += 1;
+			return cached;
+		}
+		stats.packageJsonReadCount += 1;
+		try {
+			const parsed = JSON.parse(activeFs.readFileSync(join(dir, "package.json"), "utf8"));
+			const result = {
+				packageJson: isRecord(parsed) ? parsed : null,
+				error: null
+			};
+			packageJsonCache.set(key, result);
+			return result;
+		} catch (error) {
+			const result = {
+				packageJson: null,
+				error
+			};
+			packageJsonCache.set(key, result);
+			return result;
+		}
+	}
+	function readPackageJson(dir) {
+		return readPackageJsonResult(dir).packageJson;
+	}
+	function findSkillFilesReporting(dir, onUnreadableDir) {
+		const key = getFsIdentity(dir);
+		let result = skillFilesCache.get(key);
+		if (!result) {
+			const unreadableDirs = [];
+			result = {
+				files: findSkillFiles(dir, activeFs, (unreadableDir, error) => unreadableDirs.push({
+					dir: unreadableDir,
+					error
+				})),
+				unreadableDirs
+			};
+			skillFilesCache.set(key, result);
+		}
+		for (const unreadable of result.unreadableDirs) onUnreadableDir?.(unreadable.dir, unreadable.error);
+		return [...result.files];
+	}
+	function findSkillFiles$1(dir) {
+		return findSkillFilesReporting(dir);
+	}
+	return {
+		readPackageJson,
+		readPackageJsonResult,
+		findSkillFiles: findSkillFiles$1,
+		findSkillFilesReporting,
+		getFsIdentity,
+		primeFsIdentity: getFsIdentity.prime,
+		getStats: () => ({ ...stats }),
+		useFs: (fs) => {
+			activeFs = fs;
+		},
+		getReadFs: () => activeFs,
+		exists: (path) => activeFs.existsSync(path)
+	};
+}
+export { findSkillFiles as n, hasAnySkillFile as r, createIntentFsCache as t };

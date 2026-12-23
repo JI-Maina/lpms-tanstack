@@ -1,0 +1,113 @@
+// src/shared/version.ts
+const NUMERIC = "0|[1-9]\\d*";
+const PRERELEASE_IDENTIFIER = `(?:${NUMERIC}|\\d*[a-zA-Z-][a-zA-Z0-9-]*)`;
+const BUILD_IDENTIFIER = "[0-9A-Za-z-]+";
+const FULL_VERSION = new RegExp(`^v?(${NUMERIC})\\.(${NUMERIC})\\.(${NUMERIC})(?:-(${PRERELEASE_IDENTIFIER}(?:\\.${PRERELEASE_IDENTIFIER})*))?(?:\\+${BUILD_IDENTIFIER}(?:\\.${BUILD_IDENTIFIER})*)?$`);
+const COERCE = /(?:^|[^\d])(\d{1,16})(?:\.(\d{1,16}))?(?:\.(\d{1,16}))?(?:$|[^\d])/;
+const MAX_VERSION_LENGTH = 256;
+const NUMERIC_IDENTIFIER = /^\d+$/;
+function toNumber(value) {
+	const parsed = Number(value);
+	return Number.isSafeInteger(parsed) ? parsed : null;
+}
+function parseVersion(version) {
+	if (version.length > MAX_VERSION_LENGTH) return null;
+	const trimmed = version.trim();
+	const match = FULL_VERSION.exec(trimmed);
+	if (!match) return null;
+	const major = toNumber(match[1]);
+	const minor = toNumber(match[2]);
+	const patch = toNumber(match[3]);
+	if (major === null || minor === null || patch === null) return null;
+	return {
+		major,
+		minor,
+		patch,
+		prerelease: match[4] ? match[4].split(".").map((identifier) => {
+			if (!NUMERIC_IDENTIFIER.test(identifier)) return identifier;
+			const numeric = Number(identifier);
+			return Number.isSafeInteger(numeric) ? numeric : identifier;
+		}) : []
+	};
+}
+function formatVersion(parsed) {
+	const main = `${parsed.major}.${parsed.minor}.${parsed.patch}`;
+	return parsed.prerelease.length > 0 ? `${main}-${parsed.prerelease.join(".")}` : main;
+}
+/** The numeric `major.minor.patch` of a strict semver string, else null. */
+function versionCore(version) {
+	const parsed = parseVersion(version);
+	if (!parsed) return null;
+	return {
+		major: parsed.major,
+		minor: parsed.minor,
+		patch: parsed.patch
+	};
+}
+/**
+* Equivalent to `semver.valid(version)`: the normalized version string (no
+* leading `v`, no build metadata) when `version` is strict semver, else null.
+*/
+function validVersion(version) {
+	const parsed = parseVersion(version);
+	return parsed ? formatVersion(parsed) : null;
+}
+/**
+* Equivalent to `semver.coerce(version)?.version`: the first `x[.y[.z]]`
+* run in `version` padded to `x.y.z`, else null.
+*/
+function coerceVersion(version) {
+	const match = COERCE.exec(version);
+	if (!match) return null;
+	return validVersion(`${match[1]}.${match[2] ?? "0"}.${match[3] ?? "0"}`);
+}
+/**
+* `validVersion(version)` when it is strict semver, otherwise the coerced
+* form; null when neither applies.
+*/
+function normalizeVersion(version) {
+	return validVersion(version) ?? coerceVersion(version);
+}
+function compareIdentifiers(a, b) {
+	const aNumeric = typeof a === "number" || NUMERIC_IDENTIFIER.test(a);
+	const bNumeric = typeof b === "number" || NUMERIC_IDENTIFIER.test(b);
+	if (aNumeric && bNumeric) {
+		const left = Number(a);
+		const right = Number(b);
+		return left === right ? 0 : left < right ? -1 : 1;
+	}
+	if (aNumeric) return -1;
+	if (bNumeric) return 1;
+	return a === b ? 0 : a < b ? -1 : 1;
+}
+function comparePrerelease(a, b) {
+	if (a.length === 0 && b.length === 0) return 0;
+	if (a.length === 0) return 1;
+	if (b.length === 0) return -1;
+	const length = Math.max(a.length, b.length);
+	for (let index = 0; index < length; index++) {
+		const left = a[index];
+		const right = b[index];
+		if (left === void 0) return -1;
+		if (right === void 0) return 1;
+		if (left === right) continue;
+		return compareIdentifiers(left, right);
+	}
+	return 0;
+}
+/**
+* Equivalent to `semver.compare(a, b)` for two strict semver strings: -1, 0,
+* or 1 by semver precedence. Throws on input that is not strict semver, as
+* `semver.compare` does.
+*/
+function compareVersions(a, b) {
+	const left = parseVersion(a);
+	const right = parseVersion(b);
+	if (!left) throw new TypeError(`Invalid Version: ${a}`);
+	if (!right) throw new TypeError(`Invalid Version: ${b}`);
+	return compareNumbers(left.major, right.major) || compareNumbers(left.minor, right.minor) || compareNumbers(left.patch, right.patch) || comparePrerelease(left.prerelease, right.prerelease);
+}
+function compareNumbers(a, b) {
+	return a === b ? 0 : a < b ? -1 : 1;
+}
+export { normalizeVersion as n, versionCore as r, compareVersions as t };

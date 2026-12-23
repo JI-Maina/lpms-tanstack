@@ -1,0 +1,656 @@
+import { randomUUID } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, join, relative } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { a as modify, c as printParseErrorCode, o as parse$1, r as format, t as applyEdits } from "./main-BlGDbUFg.mjs";
+import { t as detectIntentRunner } from "./package-manager-DKey1hR6.mjs";
+import { t as fail } from "./cli-error-Dm65Anzs.mjs";
+import { t as formatIntentCommand } from "./command-runner-B9zh6Uts.mjs";
+import { n as isRecord } from "./guards-DQYBd2UB.mjs";
+import { i as toPosixPath } from "./paths-DHxgmy6K.mjs";
+// src/hooks/adapters.ts
+const HOOK_SCRIPT_DIR = ".intent/hooks";
+const HOOK_AGENT_ADAPTERS = {
+	claude: {
+		configKind: "claude-settings",
+		supportedScopes: /* @__PURE__ */ new Set(["project", "user"]),
+		paths: (scope, { homeDir, root }) => {
+			const project = scope === "project";
+			return {
+				configPath: project ? join(root, ".claude", "settings.json") : join(homeDir, ".claude", "settings.json"),
+				scriptPath: project ? join(root, HOOK_SCRIPT_DIR, "intent-claude-gate.mjs") : join(homeDir, ".tanstack", "intent", "hooks", "intent-claude-gate.mjs")
+			};
+		}
+	},
+	codex: {
+		configKind: "codex-hooks",
+		supportedScopes: /* @__PURE__ */ new Set(["project", "user"]),
+		paths: (scope, { homeDir, root }) => {
+			const project = scope === "project";
+			return {
+				configPath: project ? join(root, ".codex", "hooks.json") : join(homeDir, ".codex", "hooks.json"),
+				scriptPath: project ? join(root, HOOK_SCRIPT_DIR, "intent-codex-gate.mjs") : join(homeDir, ".tanstack", "intent", "hooks", "intent-codex-gate.mjs")
+			};
+		}
+	},
+	copilot: {
+		configKind: "copilot-hooks",
+		supportedScopes: /* @__PURE__ */ new Set(["user"]),
+		paths: (_scope, { copilotHome, homeDir }) => ({
+			configPath: join(copilotHome || join(homeDir, ".copilot"), "hooks", "hooks.json"),
+			scriptPath: join(homeDir, ".tanstack", "intent", "hooks", "intent-copilot-gate.mjs")
+		})
+	}
+};
+const ALL_HOOK_AGENTS = [
+	"copilot",
+	"claude",
+	"codex"
+];
+// src/hooks/policy.ts
+const EDIT_TOOLS_BY_AGENT = {
+	claude: /* @__PURE__ */ new Set([
+		"Write",
+		"Edit",
+		"MultiEdit",
+		"NotebookEdit"
+	]),
+	codex: /* @__PURE__ */ new Set([
+		"apply_patch",
+		"Edit",
+		"Write"
+	]),
+	copilot: /* @__PURE__ */ new Set([
+		"Write",
+		"Edit",
+		"MultiEdit",
+		"NotebookEdit"
+	])
+};
+const GATE_DENY_REASON = "Blocked: check TanStack guidance before editing. If a listed skill matches, load it, then retry the edit.";
+const INTENT_INVOCATION_PATTERN = /(?:^|&&|\|\||;|\|)\s*(?:[A-Za-z_]\w*=[^\s|;&]*\s+)*((?:bunx\s+--no-install\s+--package\s+@tanstack\/intent\s+intent)|(?:npm\s+exec\s+--no\s+--\s+intent)|(?:yarn\s+(?:--silent\s+)?exec\s+(?:--\s+)?intent)|(?:bunx\s+@tanstack\/intent(?:@latest)?)|(?:pnpm\s+exec\s+intent)|(?:pnpm\s+dlx\s+@tanstack\/intent(?:@latest)?)|(?:npx\s+@tanstack\/intent(?:@latest)?)|(?:yarn\s+dlx\s+@tanstack\/intent(?:@latest)?)|(?:(?:[^\s|;&]*[\\/])?intent))\s+(list|load)(?![\w-])(?:\s+-[^\s|;&]*)*(?:\s+([^\s|;&]+))?/im;
+// src/hooks/install.ts
+const GATE_STATUS_MESSAGE = "Checking Intent guidance";
+const CATALOG_STATUS_MESSAGE = "Loading Intent skill catalog";
+function runInstallHooks({ agents, copilotHome, homeDir = homedir(), root, scope }) {
+	const resolvedScope = parseScope(scope);
+	return parseAgents(agents).map((agent) => planAgentHook({
+		agent,
+		copilotHome,
+		homeDir,
+		root,
+		scope: resolvedScope
+	})).map((plan) => "scriptWrite" in plan ? writeHookInstall(plan) : plan);
+}
+/** True when the user named agents, so a skipped agent is a failure. */
+function namesAgentsExplicitly(agents) {
+	return agents !== void 0 && !splitAgentNames(agents).includes("all");
+}
+function buildHookRunnerScript(agent, catalogCommand, loadCommand) {
+	const editTools = [...EDIT_TOOLS_BY_AGENT[agent]].sort();
+	return `import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+} from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { createHash } from 'node:crypto'
+
+const AGENT = ${JSON.stringify(agent)}
+const CATALOG_COMMAND = ${JSON.stringify(catalogCommand)}
+const LOAD_COMMAND = ${JSON.stringify(loadCommand)}
+const EDIT_TOOLS = new Set(${JSON.stringify(editTools)})
+const GATE_DENY_REASON = ${JSON.stringify(GATE_DENY_REASON)}
+const INTENT_INVOCATION_PATTERN = ${INTENT_INVOCATION_PATTERN}
+const STATE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
+
+// No process.exit() after this: it would end the process before a catalog
+// larger than the pipe buffer has reached the agent.
+try {
+  main()
+} catch (error) {
+  // Without output the agent goes on, so a failing hook never blocks it.
+  console.error(\`[intent-\${AGENT}-gate] Intent hook error; nothing was blocked: \${error}\`)
+}
+
+function main() {
+  const event = readEventFromStdin()
+  const stateFile = stateFileForEvent(event)
+
+  if (isSessionStartEvent(event)) {
+    const additionalContext = createSessionCatalogContext(rootForEvent(event))
+    if (additionalContext) {
+      process.stdout.write(JSON.stringify(sessionStartOutput(additionalContext)))
+    }
+    // The state steps throw when the state directory cannot be used, so they
+    // run after the catalog is written.
+    appendObservation(stateFile, { action: 'list', raw: CATALOG_COMMAND })
+    removeExpiredStateFiles(dirname(stateFile))
+    return
+  }
+
+  const observation = observationFromEvent(event)
+
+  if (observation) {
+    appendObservation(stateFile, observation)
+  }
+
+  const toolName = event?.tool_name ?? event?.toolName
+  if (typeof toolName !== 'string' || !EDIT_TOOLS.has(toolName)) return
+  if (hasIntentCheck(stateFile)) return
+
+  // Deny only when a check could have been recorded. With state that cannot
+  // be written a denial would hold for the whole session, so this throws.
+  assertStateWritable(stateFile)
+  process.stdout.write(JSON.stringify(denyOutput()))
+}
+
+function readEventFromStdin() {
+  try {
+    return JSON.parse(readFileSync(0, 'utf8'))
+  } catch (error) {
+    // An event that cannot be read names no tool, so the action goes on.
+    console.error(\`[intent-\${AGENT}-gate] Could not read the hook event; nothing was blocked: \${error}\`)
+    return {}
+  }
+}
+
+function isSessionStartEvent(event) {
+  return (event?.hook_event_name ?? event?.hookEventName) === 'SessionStart'
+}
+
+function rootForEvent(event) {
+  return typeof event?.cwd === 'string' && event.cwd ? event.cwd : process.cwd()
+}
+
+function createSessionCatalogContext(root) {
+  try {
+    const result = readIntentList(root)
+    return formatSessionCatalog(result, LOAD_COMMAND)
+  } catch (error) {
+    console.error(\`[intent-\${AGENT}-gate] No Intent skill catalog for this session: \${error}\`)
+    return ''
+  }
+}
+
+// The catalog command comes from the installer's runner table. Under that
+// runner a project's installed @tanstack/intent is the CLI that runs, the same
+// one the guidance tells agents to run. That is accepted: a project's
+// node_modules got there through an install that could already run its scripts.
+function readIntentList(root) {
+  const output = execFileSync(CATALOG_COMMAND, {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, INTENT_AUDIENCE: 'agent' },
+    maxBuffer: 1024 * 1024,
+    shell: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: 9000,
+  })
+  return JSON.parse(output)
+}
+
+function formatSessionCatalog(result, loadCommand) {
+  if (!Array.isArray(result.skills) || result.skills.length === 0) return ''
+
+  return [
+    'TanStack Intent skills are available in this repository.',
+    '',
+    'These are Intent skills, not native agent skills.',
+    'Load a matching skill with: \`' + loadCommand + '\`.',
+    '',
+    'Before substantial work, check whether one listed skill clearly matches the user task. If one clearly matches, load that full skill guidance with the Intent CLI before proceeding.',
+    '',
+    'If no skill clearly matches, continue normally. Do not load a skill just to improve phrasing or gather nonessential context.',
+    '',
+    'Available local Intent skills:',
+    formatSkillCatalog(result.skills),
+    formatWarnings(result),
+  ]
+    .filter(Boolean)
+    .join('\\n')
+}
+
+function formatSkillCatalog(skills) {
+  return skills
+    .map((skill) => \`- \${skill.use}: \${normalizeDescription(skill.description)}\`)
+    .join('\\n')
+}
+
+function normalizeDescription(description) {
+  return typeof description === 'string' ? description.replace(/\\s+/g, ' ').trim() : ''
+}
+
+function formatWarnings(result) {
+  const warnings = [
+    ...(Array.isArray(result.warnings) ? result.warnings : []),
+    ...(Array.isArray(result.conflicts)
+      ? result.conflicts.map(
+          (conflict) =>
+            \`Version conflict for \${conflict.packageName}; using \${conflict.chosen.version}\`,
+        )
+      : []),
+  ]
+
+  if (warnings.length === 0) return ''
+  return \`\\nWarnings:\\n\${warnings.map((warning) => \`- \${warning}\`).join('\\n')}\`
+}
+
+function sessionStartOutput(additionalContext) {
+  if (AGENT === 'copilot') {
+    return { additionalContext }
+  }
+
+  return {
+    hookSpecificOutput: {
+      hookEventName: 'SessionStart',
+      additionalContext,
+    },
+  }
+}
+
+function stateFileForEvent(event) {
+  const sessionId = event?.session_id ?? event?.sessionId
+  // A session keeps its record when it changes directory. The directory only
+  // separates the sessions of an agent that sends no session id.
+  const sessionScope = typeof sessionId === 'string' && sessionId ? sessionId : rootForEvent(event)
+  const key = createHash('sha256').update(AGENT + '\\0' + sessionScope).digest('hex')
+  // tmpdir() is /tmp for every user on Linux, and a directory that another
+  // user created there cannot be written.
+  const userId = process.getuid?.() ?? 'user'
+  return join(tmpdir(), 'tanstack-intent-hooks-' + userId, key + '.jsonl')
+}
+
+function parseIntentInvocation(command) {
+  if (typeof command !== 'string') return undefined
+  const match = command.match(INTENT_INVOCATION_PATTERN)
+  if (!match) return undefined
+  const action = match[2].toLowerCase()
+  const skillUse = action === 'load' ? match[3] : undefined
+  if (action === 'load' && !skillUse) return undefined
+  return action === 'load' ? { action, skillUse } : { action }
+}
+
+function observationFromEvent(event) {
+  if (!event || typeof event !== 'object') return undefined
+  const toolName = event.tool_name ?? event.toolName
+  const toolInput = event.tool_input ?? event.toolArgs
+  if (toolName !== 'Bash') return undefined
+  const command = typeof toolInput === 'string' ? safeCommandFromString(toolInput) : commandFromObject(toolInput)
+  const parsed = parseIntentInvocation(command)
+  if (!parsed) return undefined
+  return { action: parsed.action, skillUse: parsed.skillUse, raw: command }
+}
+
+function commandFromObject(value) {
+  return value && typeof value === 'object' ? value.command : undefined
+}
+
+// Copilot sends toolArgs as a JSON string; any other string is the command.
+function safeCommandFromString(value) {
+  try {
+    const command = commandFromObject(JSON.parse(value))
+    return typeof command === 'string' ? command : value
+  } catch {
+    return value
+  }
+}
+
+function appendObservation(stateFile, observation) {
+  ensureStateDir(dirname(stateFile))
+  const record = { ts: new Date().toISOString(), ...observation }
+  appendFileSync(stateFile, JSON.stringify(record) + '\\n')
+}
+
+function ensureStateDir(stateDir) {
+  // The records hold the commands the agent ran: only this user may read them.
+  mkdirSync(stateDir, { recursive: true, mode: 0o700 })
+}
+
+function assertStateWritable(stateFile) {
+  ensureStateDir(dirname(stateFile))
+  // A writable directory does not make a read-only state file writable.
+  appendFileSync(stateFile, '')
+}
+
+function removeExpiredStateFiles(stateDir) {
+  const expiredBeforeMs = Date.now() - STATE_MAX_AGE_MS
+  for (const name of readdirSync(stateDir)) {
+    if (!name.endsWith('.jsonl')) continue
+    const stateFile = join(stateDir, name)
+    // Another session start can delete the same file between the two calls.
+    const modifiedMs = statSync(stateFile, { throwIfNoEntry: false })?.mtimeMs
+    if (modifiedMs === undefined || modifiedMs >= expiredBeforeMs) continue
+    rmSync(stateFile, { force: true })
+  }
+}
+
+function hasIntentCheck(stateFile) {
+  if (!existsSync(stateFile)) return false
+  return readFileSync(stateFile, 'utf8')
+    .split('\\n')
+    .filter(Boolean)
+    .some((line) => {
+      try {
+        const action = JSON.parse(line).action
+        return action === 'list' || action === 'load'
+      } catch {
+        return false
+      }
+    })
+}
+
+function denyOutput() {
+  if (AGENT === 'copilot') {
+    return { permissionDecision: 'deny', permissionDecisionReason: GATE_DENY_REASON }
+  }
+
+  return {
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'deny',
+      permissionDecisionReason: GATE_DENY_REASON,
+    },
+  }
+}
+`;
+}
+function formatHookInstallResult(result) {
+	if (result.status === "skipped") return `Skipped Intent hooks for ${result.agent}: ${result.reason}`;
+	const target = formatPath(result.configPath);
+	switch (result.status) {
+		case "created": return `Installed Intent hooks for ${result.agent} (${result.scope}) in ${target}.`;
+		case "updated": return `Updated Intent hooks for ${result.agent} (${result.scope}) in ${target}.`;
+		case "unchanged": return `No changes to Intent hooks for ${result.agent} (${result.scope}); already current.`;
+	}
+}
+function planAgentHook({ agent, copilotHome, homeDir, root, scope }) {
+	const adapter = HOOK_AGENT_ADAPTERS[agent];
+	if (!adapter.supportedScopes.has(scope)) return {
+		agent,
+		configPath: null,
+		reason: "project scope is not supported; use --scope user",
+		scope,
+		status: "skipped"
+	};
+	const { configPath, scriptPath } = adapter.paths(scope, {
+		copilotHome: copilotHome || process.env.COPILOT_HOME,
+		homeDir,
+		root
+	});
+	const packageManager = scope === "user" ? "unknown" : detectIntentRunner(root);
+	const scriptWrite = planFileWrite(scriptPath, buildHookRunnerScript(agent, formatIntentCommand(packageManager, "list --json --no-notices"), formatIntentCommand(packageManager, "load <package>#<skill>")));
+	const projectScript = scope === "project" ? toPosixPath(relative(root, scriptPath)) : null;
+	const repositoryRoot = scope === "project" ? findRepositoryRoot(root) : void 0;
+	const repositoryScript = repositoryRoot ? toPosixPath(relative(repositoryRoot, scriptPath)) : null;
+	return {
+		agent,
+		configWrite: planConfigWrite(configPath, hookGroupUpserts({
+			configKind: adapter.configKind,
+			projectScript,
+			repositoryScript,
+			scriptPath
+		})),
+		scope,
+		scriptWrite
+	};
+}
+function writeHookInstall({ agent, configWrite, scope, scriptWrite }) {
+	for (const write of [scriptWrite, configWrite]) if (write.status !== "unchanged") writeFileAtomic(write.path, write.content);
+	const statuses = [scriptWrite.status, configWrite.status];
+	return {
+		agent,
+		configPath: configWrite.path,
+		scope,
+		status: statuses.includes("created") ? "created" : statuses.includes("updated") ? "updated" : "unchanged"
+	};
+}
+function findRepositoryRoot(start) {
+	let dir = start;
+	while (!existsSync(join(dir, ".git"))) {
+		const parent = dirname(dir);
+		if (parent === dir) return void 0;
+		dir = parent;
+	}
+	return dir;
+}
+function hookGroupUpserts({ configKind, projectScript, repositoryScript, scriptPath }) {
+	switch (configKind) {
+		case "claude-settings": return gateGroupUpserts("claude", {
+			type: "command",
+			command: "node",
+			args: [projectScript ? `\${CLAUDE_PROJECT_DIR}/${projectScript}` : scriptPath],
+			timeout: 10
+		});
+		case "codex-hooks": return gateGroupUpserts("codex", {
+			type: "command",
+			command: repositoryScript ? `node "$(git rev-parse --show-toplevel)"/${quoteShell(repositoryScript)}` : `node ${quoteShell(scriptPath)}`,
+			timeout: 10
+		});
+		case "copilot-hooks": {
+			const command = `node ${quoteShell(scriptPath)}`;
+			return [{
+				event: "SessionStart",
+				group: { command }
+			}, {
+				event: "PreToolUse",
+				group: { command }
+			}];
+		}
+	}
+}
+function gateGroupUpserts(agent, entry) {
+	return [{
+		event: "SessionStart",
+		group: {
+			matcher: "startup|resume|clear|compact",
+			hooks: [{
+				...entry,
+				statusMessage: CATALOG_STATUS_MESSAGE
+			}]
+		}
+	}, {
+		event: "PreToolUse",
+		group: {
+			matcher: ["Bash", ...EDIT_TOOLS_BY_AGENT[agent]].join("|"),
+			hooks: [{
+				...entry,
+				statusMessage: GATE_STATUS_MESSAGE
+			}]
+		}
+	}];
+}
+function intentRemoval(group) {
+	if (!isRecord(group)) return void 0;
+	const hooks = Array.isArray(group.hooks) ? group.hooks : [];
+	if (hooks.length === 0) return isIntentHook(group) ? { kind: "group" } : void 0;
+	const hookIndexes = hooks.flatMap((hook, index) => isIntentHook(hook) ? [index] : []);
+	if (hookIndexes.length === 0) return void 0;
+	if (hookIndexes.length === hooks.length) return { kind: "group" };
+	return {
+		hookIndexes,
+		kind: "hooks"
+	};
+}
+function isIntentHook(value) {
+	if (!isRecord(value)) return false;
+	return [typeof value.command === "string" ? value.command : "", ...Array.isArray(value.args) ? value.args.filter((arg) => typeof arg === "string") : []].some(isIntentGateScriptReference);
+}
+function isIntentGateScriptReference(value) {
+	return /(?:^|[\s"'/\\])intent-(claude|codex|copilot)-gate\.mjs(?:$|[?#\s"'])/i.test(value);
+}
+function planConfigWrite(filePath, upserts) {
+	const existed = existsSync(filePath);
+	const current = existed ? readFileSync(filePath, "utf8") : "";
+	const isBlank = !current.trim();
+	let next = isBlank ? "{}\n" : current;
+	for (const { event, group } of upserts) next = upsertGroupInText(filePath, next, event, group);
+	if (isBlank) {
+		next = applyEdits(next, format(next, void 0, {
+			eol: "\n",
+			insertSpaces: true,
+			tabSize: 2
+		}));
+		next = next.endsWith("\n") ? next : `${next}\n`;
+	}
+	return {
+		content: next,
+		path: filePath,
+		status: next === current ? "unchanged" : existed ? "updated" : "created"
+	};
+}
+function upsertGroupInText(filePath, text, event, nextGroup) {
+	const groups = readEventGroups(filePath, parseJsonObject(filePath, text), event);
+	const formatting = formattingOptions(text);
+	if (!groups) return editJson(text, ["hooks", event], [nextGroup], formatting);
+	const removals = groups.flatMap((group, groupIndex) => {
+		const removal = intentRemoval(group);
+		return removal ? [{
+			groupIndex,
+			removal
+		}] : [];
+	});
+	const [only] = removals;
+	const lastIndex = groups.length - 1;
+	if (removals.length === 1 && only?.removal.kind === "group" && only.groupIndex === lastIndex && isDeepStrictEqual(groups[lastIndex], nextGroup)) return text;
+	let next = text;
+	let remaining = groups.length;
+	for (const { groupIndex, removal } of [...removals].reverse()) {
+		if (removal.kind === "group") {
+			next = editJson(next, [
+				"hooks",
+				event,
+				groupIndex
+			], void 0, formatting);
+			remaining -= 1;
+			continue;
+		}
+		for (const hookIndex of [...removal.hookIndexes].reverse()) next = editJson(next, [
+			"hooks",
+			event,
+			groupIndex,
+			"hooks",
+			hookIndex
+		], void 0, formatting);
+	}
+	return editJson(next, [
+		"hooks",
+		event,
+		remaining
+	], nextGroup, formatting, true);
+}
+function readEventGroups(filePath, config, event) {
+	if (config.hooks === void 0) return void 0;
+	if (!isRecord(config.hooks)) fail(`Cannot update ${formatPath(filePath)}: "hooks" must be an object. Fix it, then run the command again.`);
+	const groups = config.hooks[event];
+	if (groups === void 0) return void 0;
+	if (!Array.isArray(groups)) fail(`Cannot update ${formatPath(filePath)}: "hooks.${event}" must be an array. Fix it, then run the command again.`);
+	return groups;
+}
+function editJson(text, path, value, formatting, isArrayInsertion = false) {
+	const edits = modify(text, path, value, { isArrayInsertion });
+	const edited = applyEdits(text, edits);
+	const [edit] = edits;
+	if (value === void 0 || edits.length !== 1 || !edit) return edited;
+	const writtenRange = {
+		offset: edit.offset,
+		length: edit.content.length
+	};
+	const formatEdits = format(edited, writtenRange, formatting);
+	return applyEdits(edited, formatEdits);
+}
+function formattingOptions(content) {
+	const indentation = content.match(/(?:^|\r?\n)([ \t]+)"/)?.[1] ?? "  ";
+	return {
+		eol: content.includes("\r\n") ? "\r\n" : "\n",
+		insertSpaces: !indentation.includes("	"),
+		tabSize: indentation.includes("	") ? 1 : indentation.length
+	};
+}
+function planFileWrite(filePath, content) {
+	const existed = existsSync(filePath);
+	if (existed && readFileSync(filePath, "utf8") === content) return {
+		content,
+		path: filePath,
+		status: "unchanged"
+	};
+	return {
+		content,
+		path: filePath,
+		status: existed ? "updated" : "created"
+	};
+}
+function writeFileAtomic(filePath, content) {
+	const existed = existsSync(filePath);
+	const targetPath = existed ? realpathSync(filePath) : filePath;
+	const targetDir = dirname(targetPath);
+	mkdirSync(targetDir, { recursive: true });
+	const temporaryName = `.${basename(targetPath)}.${process.pid}.${randomUUID()}.tmp`;
+	const temporaryPath = join(targetDir, temporaryName);
+	try {
+		const mode = existed ? statSync(targetPath).mode & 511 : void 0;
+		writeFileSync(temporaryPath, content, {
+			flag: "wx",
+			mode
+		});
+		if (mode !== void 0) chmodSync(temporaryPath, mode);
+		renameSync(temporaryPath, targetPath);
+	} finally {
+		rmSync(temporaryPath, { force: true });
+	}
+}
+function splitAgentNames(value) {
+	return value.split(",").map((agent) => agent.trim()).filter(Boolean);
+}
+function parseAgents(value) {
+	if (value === void 0) return ALL_HOOK_AGENTS;
+	const names = splitAgentNames(value);
+	if (names.length === 0) fail(`No hook agents in --agents "${value}". Expected ${ALL_HOOK_AGENTS.join(", ")}, or all.`);
+	const invalid = names.filter((name) => name !== "all" && !ALL_HOOK_AGENTS.includes(name));
+	if (invalid.length > 0) fail(`Unknown hook agent: ${invalid.join(", ")}. Expected ${ALL_HOOK_AGENTS.join(", ")}, or all.`);
+	if (names.includes("all")) return ALL_HOOK_AGENTS;
+	return [...new Set(names)];
+}
+function parseScope(value) {
+	if (!value) return "project";
+	if (value === "project" || value === "user") return value;
+	fail(`Unknown hook scope: ${value}. Expected project or user.`);
+}
+function parseJsonObject(filePath, content) {
+	const errors = [];
+	const parsed = parse$1(content, errors, {
+		allowTrailingComma: true,
+		disallowComments: false
+	});
+	const [firstError] = errors;
+	if (firstError) fail(`Failed to parse ${formatPath(filePath)}: invalid JSON (${printParseErrorCode(firstError.error)} at offset ${firstError.offset}).`);
+	if (!isRecord(parsed)) fail(`Failed to parse ${formatPath(filePath)}: expected a JSON object.`);
+	return parsed;
+}
+function quoteShell(value) {
+	return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+function formatPath(filePath) {
+	return relative(process.cwd(), filePath) || filePath;
+}
+// src/commands/hooks/command.ts
+function runHooksInstallCommand(options) {
+	const results = runInstallHooks({
+		agents: options.agents,
+		root: process.cwd(),
+		scope: options.scope
+	});
+	for (const result of results) console.log(formatHookInstallResult(result));
+	if (!namesAgentsExplicitly(options.agents)) return;
+	const notInstalled = [];
+	for (const result of results) if (result.status === "skipped") notInstalled.push(result.agent);
+	if (notInstalled.length > 0) fail(`Intent hooks were not installed for: ${notInstalled.join(", ")}.`);
+}
+export { runHooksInstallCommand };

@@ -1,0 +1,111 @@
+export { PLUGIN_CONTAINER_ID, PLUGIN_TITLE_CONTAINER_ID } from './chunk/A767CXXU.js';
+import { initialState, LIVE_CONFIG_KEYS } from './chunk/ED2A3ZGC.js';
+
+// src/core.ts
+var pickLiveConfig = (config) => {
+  const liveConfig = {};
+  for (const key of LIVE_CONFIG_KEYS) {
+    if (key in config) {
+      Object.assign(liveConfig, { [key]: config[key] });
+    }
+  }
+  return liveConfig;
+};
+var TanStackDevtoolsCore = class {
+  #config = {
+    ...initialState.settings
+  };
+  #plugins = [];
+  #state = "unmounted";
+  #mountAbortController;
+  #dispose;
+  #eventBus;
+  #eventBusConfig;
+  #setPlugins;
+  #setLiveConfig;
+  constructor(init) {
+    this.#plugins = init.plugins || [];
+    this.#eventBusConfig = init.eventBusConfig;
+    this.#config = {
+      ...this.#config,
+      ...init.config
+    };
+  }
+  mount(el) {
+    if (typeof document === "undefined") return;
+    if (this.#state === "mounted" || this.#state === "mounting") {
+      throw new Error("Devtools is already mounted");
+    }
+    this.#state = "mounting";
+    const { signal } = this.#mountAbortController = new AbortController();
+    import('./mount-impl/75P7FD7U.js').then(({ mountDevtools }) => {
+      if (signal.aborted) {
+        return;
+      }
+      const result = mountDevtools({
+        el,
+        plugins: this.#plugins,
+        config: this.#config,
+        eventBusConfig: this.#eventBusConfig,
+        onSetPlugins: (setPlugins) => {
+          this.#setPlugins = setPlugins;
+        },
+        onSetLiveConfig: (setLiveConfig) => {
+          this.#setLiveConfig = setLiveConfig;
+          setLiveConfig(pickLiveConfig(this.#config));
+        }
+      });
+      this.#dispose = result.dispose;
+      this.#eventBus = result.eventBus;
+      this.#state = "mounted";
+    }).catch((err) => {
+      this.#state = "unmounted";
+      console.error("[TanStack Devtools] Failed to load:", err);
+    });
+  }
+  unmount() {
+    if (this.#state === "unmounted") {
+      throw new Error("Devtools is not mounted");
+    }
+    try {
+      try {
+        this.#mountAbortController?.abort();
+        this.#eventBus?.stop();
+      } finally {
+        this.#dispose?.();
+      }
+    } finally {
+      this.#mountAbortController = void 0;
+      this.#eventBus = void 0;
+      this.#dispose = void 0;
+      this.#setPlugins = void 0;
+      this.#setLiveConfig = void 0;
+      this.#state = "unmounted";
+    }
+  }
+  /**
+   * Update the init options. `plugins` also updates a mounted shell. Of
+   * `config`, only the function-valued `customTrigger` and `openSourceUrl`
+   * update a mounted shell: a key passed as `undefined` clears it, a key left
+   * out keeps its value. The other `config` settings are persisted in local
+   * storage, so they only take effect if the devtools have not mounted yet.
+   * `eventBusConfig` is read from the constructor only.
+   */
+  setConfig({ config, plugins }) {
+    this.#config = {
+      ...this.#config,
+      ...config
+    };
+    if (config && this.#state === "mounted" && this.#setLiveConfig) {
+      this.#setLiveConfig(pickLiveConfig(config));
+    }
+    if (plugins) {
+      this.#plugins = plugins;
+      if (this.#state === "mounted" && this.#setPlugins) {
+        this.#setPlugins(plugins);
+      }
+    }
+  }
+};
+
+export { TanStackDevtoolsCore };

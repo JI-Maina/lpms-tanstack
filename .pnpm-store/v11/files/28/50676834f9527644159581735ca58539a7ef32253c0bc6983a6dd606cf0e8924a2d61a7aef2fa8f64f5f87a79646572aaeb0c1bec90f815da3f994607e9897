@@ -1,0 +1,19 @@
+import type { AddOn, PackageManager } from '@tanstack/create';
+import type { Framework } from '@tanstack/create/dist/types/types.js';
+export declare function selectBundler(framework: Framework, bundlerId?: string): Promise<string>;
+export declare function selectFramework(frameworks: Array<Framework>, defaultFrameworkId?: string): Promise<Framework>;
+export declare function selectInstall(): Promise<boolean>;
+export declare function getProjectName(): Promise<string>;
+export declare function selectPackageManager(): Promise<PackageManager>;
+export declare function selectTemplate(templates: Array<{
+    id: string;
+    name: string;
+    description?: string;
+}>): Promise<string | undefined>;
+export declare function selectAddOns(framework: Framework, mode: string, type: string, message: string, forcedAddOns?: Array<string>, allowMultiple?: boolean, bundlerId?: string, routerOnly?: boolean): Promise<Array<string>>;
+export declare function selectGit(): Promise<boolean>;
+export declare function selectExamples(): Promise<boolean>;
+export declare function selectToolchain(framework: Framework, toolchain?: string | false): Promise<string | undefined>;
+export declare function promptForAddOnOptions(addOnIds: Array<string>, framework: Framework): Promise<Record<string, Record<string, any>>>;
+export declare function promptForEnvVars(addOns: Array<AddOn>): Promise<Record<string, string>>;
+export declare function selectDeployment(framework: Framework, deployment?: string, forcedDeployment?: string): Promise<string | undefined>;

@@ -1,0 +1,92 @@
+function __escapeXML(value) {
+    if (value === undefined || value === null) {
+        return '';
+    }
+    return String(value).replace(/[&<>'"]/g, (character) => {
+        switch (character) {
+            case '&':
+                return '&amp;';
+            case '<':
+                return '&lt;';
+            case '>':
+                return '&gt;';
+            case '"':
+                return '&#34;';
+            case "'":
+                return '&#39;';
+            default:
+                return character;
+        }
+    });
+}
+export function getManifestTemplateKey(template) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < template.length; i++) {
+        hash ^= template.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return `${hash.toString(16).padStart(8, '0')}:${template.length}`;
+}
+function __render_3d81c9b7_265(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    __append("## Formatting\n\nRun `");
+    __append(__escapeXML(getPackageManagerRunScript('format')));
+    __append("` to format your files and\n`");
+    __append(__escapeXML(getPackageManagerRunScript('check')));
+    __append("` to check formatting without changing them.\n\nPrettier is configured in `prettier.config.js`. This toolchain does not add a linter.\n");
+    return __output;
+}
+const templateRenderers = {
+    "3d81c9b7:265": __render_3d81c9b7_265,
+};
+export function hasManifestTemplate(template) {
+    return getManifestTemplateKey(template) in templateRenderers;
+}
+export function renderManifestTemplate(template, context) {
+    const key = getManifestTemplateKey(template);
+    const renderer = templateRenderers[key];
+    if (!renderer) {
+        throw new Error(`Template ${key} was not precompiled into the manifest`);
+    }
+    return renderer(context) ?? '';
+}
+export const addOn = {
+    "name": "Prettier",
+    "description": "Format code without adding a linter.",
+    "phase": "setup",
+    "type": "toolchain",
+    "category": "tooling",
+    "exclusive": [
+        "linter"
+    ],
+    "color": "#F7B93E",
+    "modes": [
+        "code-router",
+        "file-router"
+    ],
+    "link": "https://prettier.io",
+    "id": "prettier",
+    "version": "0.0.0",
+    "packageAdditions": {
+        "scripts": {
+            "format": "prettier --write .",
+            "check": "prettier --check ."
+        },
+        "devDependencies": {
+            "prettier": "^3.8.1"
+        }
+    },
+    "readme": "## Formatting\n\nRun `<%= getPackageManagerRunScript('format') %>` to format your files and\n`<%= getPackageManagerRunScript('check') %>` to check formatting without changing them.\n\nPrettier is configured in `prettier.config.js`. This toolchain does not add a linter.\n",
+    "readmeIsEjs": true,
+    "files": {
+        "_dot_prettierignore": "node_modules\ndist\nbuild\n.output\n.tanstack\ncoverage\nsrc/routeTree.gen.ts\npackage-lock.json\npnpm-lock.yaml\nyarn.lock\nbun.lock\nbun.lockb\ndeno.lock\n",
+        "prettier.config.js": "/** @type {import('prettier').Config} */\nexport default {\n  semi: false,\n  singleQuote: true,\n  trailingComma: 'all',\n}\n"
+    },
+    "deletedFiles": []
+};

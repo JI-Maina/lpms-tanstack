@@ -1,0 +1,80 @@
+function __escapeXML(value) {
+    if (value === undefined || value === null) {
+        return '';
+    }
+    return String(value).replace(/[&<>'"]/g, (character) => {
+        switch (character) {
+            case '&':
+                return '&amp;';
+            case '<':
+                return '&lt;';
+            case '>':
+                return '&gt;';
+            case '"':
+                return '&#34;';
+            case "'":
+                return '&#39;';
+            default:
+                return character;
+        }
+    });
+}
+export function getManifestTemplateKey(template) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < template.length; i++) {
+        hash ^= template.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return `${hash.toString(16).padStart(8, '0')}:${template.length}`;
+}
+const templateRenderers = {};
+export function hasManifestTemplate(template) {
+    return getManifestTemplateKey(template) in templateRenderers;
+}
+export function renderManifestTemplate(template, context) {
+    const key = getManifestTemplateKey(template);
+    const renderer = templateRenderers[key];
+    if (!renderer) {
+        throw new Error(`Template ${key} was not precompiled into the manifest`);
+    }
+    return renderer(context) ?? '';
+}
+export const addOn = {
+    "name": "Shopify Storefront",
+    "description": "A polished Shopify storefront starter — TanStack Start + Shopify Storefront API + optional customer accounts. Hosted checkout, deploy anywhere.",
+    "phase": "example",
+    "modes": [
+        "file-router"
+    ],
+    "type": "example",
+    "category": "other",
+    "color": "#5A31F4",
+    "priority": 5,
+    "link": "https://shopify.dev/docs/storefronts/headless",
+    "dependsOn": [
+        "shopify"
+    ],
+    "default": true,
+    "routes": [
+        {
+            "url": "/",
+            "path": "src/routes/index.tsx",
+            "jsName": "ShopHome"
+        }
+    ],
+    "integrations": [],
+    "variables": [],
+    "id": "shopify-storefront",
+    "version": "0.0.0",
+    "packageAdditions": {
+        "dependencies": {}
+    },
+    "readme": "# Shopify Storefront\n\nA storefront-first TanStack Start template. Bundles the [Shopify add-on](../../add-ons/shopify)\nplus a polished home page so the home route (`/`) is your shop landing.\n\n```bash\nnpx @tanstack/cli create my-shop --template shopify-storefront\n```\n\n## What you get\n\n- `/` — Storefront landing (replaces the default home)\n- `/shop` — Catalog landing with collections sidebar\n- `/shop/products/$handle`, `/shop/collections/$handle`, `/shop/cart`, `/shop/search`,\n  `/shop/pages/$handle`, `/shop/policies/$handle` — full Hydrogen-demo parity\n- `/shop/account/*` — optional, if you opted into customer accounts during scaffold\n\nThe default `.env.local` points at Shopify's public Hydrogen demo store, so you'll\nsee real products on first run with zero setup. See\n[the add-on README](../../add-ons/shopify/README.md) for connecting your own store.\n\n## Brand swap-out\n\nThree files own the look-and-feel:\n\n- `src/routes/index.tsx` — the home page hero + featured collections\n- `src/components/ShopHero.tsx` — the marquee\n- `src/components/FeaturedCollections.tsx` — the collection cards\n\nThe shop's design tokens (`--storefront-bg`, `--storefront-fg`, `--storefront-accent`,\netc.) are defined in the Shopify add-on's `src/components/shop/shop.css`. Override\nthose six variables in your own CSS to re-skin the entire storefront.\n\n## Removing demo content\n\nTo strip the hero/landing and use the bare add-on instead:\n\n1. Delete `src/components/ShopHero.tsx` and `src/components/FeaturedCollections.tsx`.\n2. Replace `src/routes/index.tsx` with a redirect to `/shop` (or your preferred home).\n",
+    "readmeIsEjs": false,
+    "files": {
+        "src/components/FeaturedCollections.tsx": "import { Link } from '@tanstack/react-router'\n\nimport { ShopImage } from '#/components/shop/shop-image'\nimport type { CollectionListItem } from '#/lib/shopify/queries'\n\ntype FeaturedCollectionsProps = {\n  collections: ReadonlyArray<CollectionListItem>\n}\n\nexport function FeaturedCollections({ collections }: FeaturedCollectionsProps) {\n  if (collections.length === 0) return null\n  return (\n    <div className=\"grid gap-6 sm:grid-cols-2 lg:grid-cols-3\">\n      {collections.map((collection) => (\n        <Link\n          key={collection.id}\n          to=\"/shop/collections/$handle\"\n          params={{ handle: collection.handle }}\n          className=\"group relative block overflow-hidden rounded-2xl bg-[var(--storefront-line)] no-underline\"\n          style={{ aspectRatio: '4 / 5' }}\n        >\n          {collection.image && (\n            <ShopImage\n              src={collection.image.url}\n              alt={collection.image.altText ?? collection.title}\n              width={800}\n              height={1000}\n              sizes=\"(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw\"\n              className=\"absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]\"\n            />\n          )}\n          <div className=\"absolute inset-0 bg-gradient-to-t from-black/55 via-black/0 to-black/0\" />\n          <div className=\"absolute inset-x-0 bottom-0 p-6 text-white\">\n            <h3 className=\"text-2xl font-medium tracking-tight\">\n              {collection.title}\n            </h3>\n            <p className=\"mt-1 text-sm text-white/80\">Shop the collection →</p>\n          </div>\n        </Link>\n      ))}\n    </div>\n  )\n}\n",
+        "src/components/ShopHero.tsx": "import { Link } from '@tanstack/react-router'\n\ntype ShopHeroProps = {\n  title: string\n  tagline: string\n}\n\nexport function ShopHero({ title, tagline }: ShopHeroProps) {\n  return (\n    <section className=\"relative isolate overflow-hidden border-b border-[var(--storefront-line)]\">\n      <div className=\"mx-auto flex max-w-7xl flex-col items-start gap-8 px-4 py-24 sm:px-6 sm:py-32 lg:px-8 lg:py-40\">\n        <p className=\"text-xs font-semibold uppercase tracking-[0.2em] text-[var(--storefront-fg-muted)]\">\n          New season · 2026\n        </p>\n        <h1 className=\"max-w-3xl text-5xl font-medium tracking-tight sm:text-6xl lg:text-7xl\">\n          {title}\n        </h1>\n        <p className=\"max-w-xl text-lg text-[var(--storefront-fg-muted)]\">\n          {tagline}\n        </p>\n        <div className=\"mt-2 flex flex-wrap gap-3\">\n          <Link\n            to=\"/shop\"\n            className=\"rounded-full bg-[var(--storefront-accent)] px-6 py-3 text-sm font-medium text-[var(--storefront-accent-fg)] no-underline transition hover:opacity-90\"\n          >\n            Shop all\n          </Link>\n          <Link\n            to=\"/shop/search\"\n            search={{ q: '' }}\n            className=\"rounded-full border border-[var(--storefront-fg)] px-6 py-3 text-sm font-medium no-underline text-[var(--storefront-fg)] transition hover:bg-[var(--storefront-fg)] hover:text-[var(--storefront-bg)]\"\n          >\n            Search\n          </Link>\n        </div>\n      </div>\n    </section>\n  )\n}\n",
+        "src/routes/index.tsx": "import { Link, createFileRoute } from '@tanstack/react-router'\n\nimport '#/components/shop/shop.css'\nimport { ProductGrid } from '#/components/shop/product-grid'\nimport { FeaturedCollections } from '#/components/FeaturedCollections'\nimport { ShopHero } from '#/components/ShopHero'\nimport {\n  getCollections,\n  getProducts,\n  getShop,\n} from '#/server/shopify/catalog.functions'\n\nexport const Route = createFileRoute('/')({\n  loader: async () => {\n    const [shop, collections, products] = await Promise.all([\n      getShop(),\n      getCollections(),\n      getProducts({ data: { first: 8, sortKey: 'BEST_SELLING' } }),\n    ])\n    return { shop, collections, featured: products.nodes }\n  },\n  head: ({ loaderData }) => ({\n    meta: loaderData\n      ? [\n          { title: loaderData.shop.name },\n          { name: 'description', content: loaderData.shop.description ?? '' },\n        ]\n      : [],\n  }),\n  component: HomePage,\n})\n\nfunction HomePage() {\n  const { shop, collections, featured } = Route.useLoaderData()\n\n  return (\n    <div className=\"shop-root min-h-screen\">\n      <ShopHero\n        title={shop.name}\n        tagline={shop.description ?? 'A TanStack Start + Shopify storefront.'}\n      />\n\n      {collections.length > 0 && (\n        <section className=\"mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8\">\n          <FeaturedCollections collections={collections.slice(0, 3)} />\n        </section>\n      )}\n\n      <section className=\"mx-auto max-w-7xl px-4 pb-24 sm:px-6 lg:px-8\">\n        <div className=\"mb-8 flex items-baseline justify-between\">\n          <h2 className=\"text-2xl font-medium tracking-tight sm:text-3xl\">\n            Best sellers\n          </h2>\n          <Link\n            to=\"/shop\"\n            className=\"text-sm underline underline-offset-4 hover:opacity-80\"\n          >\n            Shop all →\n          </Link>\n        </div>\n        <ProductGrid products={featured} />\n      </section>\n    </div>\n  )\n}\n"
+    },
+    "deletedFiles": []
+};

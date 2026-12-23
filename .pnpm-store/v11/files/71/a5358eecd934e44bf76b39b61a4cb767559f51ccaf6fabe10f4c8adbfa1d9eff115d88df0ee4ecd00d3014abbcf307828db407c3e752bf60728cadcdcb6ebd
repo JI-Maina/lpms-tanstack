@@ -1,0 +1,885 @@
+function __escapeXML(value) {
+    if (value === undefined || value === null) {
+        return '';
+    }
+    return String(value).replace(/[&<>'"]/g, (character) => {
+        switch (character) {
+            case '&':
+                return '&amp;';
+            case '<':
+                return '&lt;';
+            case '>':
+                return '&gt;';
+            case '"':
+                return '&#34;';
+            case "'":
+                return '&#39;';
+            default:
+                return character;
+        }
+    });
+}
+export function getManifestTemplateKey(template) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < template.length; i++) {
+        hash ^= template.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return `${hash.toString(16).padStart(8, '0')}:${template.length}`;
+}
+function __render_0ecaa3ca_1099(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    __append("{\n  ");
+    if (addOnEnabled.eslint) {
+        __append("\"include\": [\"**/*.ts\", \"**/*.tsx\", \"eslint.config.js\", \"prettier.config.js\", \"");
+        __append(__escapeXML(bundler));
+        __append(".config.js\"],\n  ");
+    }
+    else {
+        __append("\"include\": [\"**/*.ts\", \"**/*.tsx\"],");
+    }
+    __append("\n  \"compilerOptions\": {\n    \"target\": \"ES2022\",\n    \"jsx\": \"react-jsx\",\n    \"module\": \"ESNext\",\n    \"paths\": {\n      \"#/*\": [\"./src/*\"],\n      \"@/*\": [\"./src/*\"]");
+    if (addOnEnabled.events || addOnEnabled.resume) {
+        __append(",\n      \"content-collections\": [\"./.content-collections/generated\"]");
+    }
+    __append("\n    },\n    \"lib\": [\"ES2022\", \"DOM\", \"DOM.Iterable\"],\n    \"types\": [\"");
+    __append(__escapeXML(bundler === 'vite' ? 'vite/client' : '@rsbuild/core/types'));
+    __append("\"],\n\n    /* Bundler mode */\n    \"moduleResolution\": \"bundler\",\n    \"allowImportingTsExtensions\": true,");
+    if (addOnEnabled.paraglide) {
+        __append("\n    \"allowJs\": true,");
+    }
+    __append("\n    \"verbatimModuleSyntax\": ");
+    __append(__escapeXML(addOnEnabled['start'] ? 'false' : 'true'));
+    __append(",\n    \"noEmit\": true,\n\n    /* Linting */\n    \"skipLibCheck\": true,\n    \"strict\": true,\n    \"noUnusedLocals\": true,\n    \"noUnusedParameters\": true,\n    \"noFallthroughCasesInSwitch\": true,\n    \"noUncheckedSideEffectImports\": true\n  }\n}\n");
+    return __output;
+}
+function __render_11af5f7e_1729(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    if (bundler !== 'vite') {
+        ignoreFile();
+    }
+    __append("import { defineConfig } from 'vite'\n");
+    const showDevtools = !blank || integrations.some((integration) => integration.type === 'devtools');
+    if (showDevtools) {
+        __append("import { devtools } from '@tanstack/devtools-vite'\n");
+    }
+    if (addOnEnabled.paraglide) {
+        __append("import { paraglideVitePlugin } from \"@inlang/paraglide-js\"\n");
+    }
+    if (routerOnly) {
+        __append("\nimport { tanstackRouter } from '@tanstack/router-plugin/vite'\n");
+    }
+    else {
+        __append("\nimport { tanstackStart } from '@tanstack/react-start/plugin/vite';\n");
+    }
+    __append("\n");
+    if (addOnEnabled.compiler) {
+        __append("import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react'\nimport babel from '@rolldown/plugin-babel'\n");
+    }
+    else {
+        __append("import viteReact from '@vitejs/plugin-react'\n");
+    }
+    if (tailwind) {
+        __append("import tailwindcss from \"@tailwindcss/vite\"\n");
+    }
+    for (const integration of integrations.filter(i => i.type === 'vite-plugin')) {
+        __append(integrationImportContent(integration));
+        __append("\n");
+    }
+    __append("\n\nconst config = defineConfig({\n  resolve: { tsconfigPaths: true },\n  plugins: [");
+    if (showDevtools) {
+        __append("devtools(), ");
+    }
+    if (addOnEnabled.paraglide) {
+        __append("paraglideVitePlugin({\n    project: './project.inlang',\n    outdir: './src/paraglide',\n    strategy: ['url', \"baseLocale\"],\n  }), ");
+    }
+    for (const integration of integrations.filter(i => i.type === 'vite-plugin')) {
+        __append(integrationImportCode(integration));
+        __append(",");
+    }
+    __append("\n    ");
+    if (tailwind) {
+        __append("tailwindcss(),");
+    }
+    __append("\n    ");
+    if (routerOnly) {
+        __append("tanstackRouter({ target: 'react', autoCodeSplitting: true }),");
+    }
+    else {
+        __append("tanstackStart(),");
+    }
+    __append("\n    viteReact(),");
+    if (addOnEnabled.compiler) {
+        __append("\n    babel({ presets: [reactCompilerPreset()] }),");
+    }
+    __append("\n  ],\n})\n\nexport default config\n");
+    return __output;
+}
+function __render_12c0ab3e_547(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    if (packageManager !== 'pnpm') {
+        ignoreFile();
+        return;
+    }
+    __append("allowBuilds:\n  esbuild: true\n  lightningcss: true\n");
+    if (addOnEnabled.sentry) {
+        __append("'@sentry/cli': true\n");
+    }
+    if (addOnEnabled.cloudflare || addOnEnabled.netlify) {
+        __append("sharp: true\n");
+    }
+    if (addOnEnabled.cloudflare) {
+        __append("workerd: true\n");
+    }
+    if (addOnEnabled.prisma) {
+        __append("'@prisma/engines': true\n  prisma: true\n");
+    }
+    if (addOnEnabled.drizzle || (addOnEnabled.prisma && addOnOption.prisma.database === 'sqlite')) {
+        __append("better-sqlite3: true\n");
+    }
+    return __output;
+}
+function __render_241a3d6e_6634(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    if (blank) {
+        __append("# ");
+        __append(__escapeXML(projectName));
+        __append("\n\nA minimal TanStack Start app with one route and ");
+        __append(__escapeXML(tailwind ? 'Tailwind CSS' : 'plain CSS'));
+        __append(".\n\n```bash\n");
+        __append(__escapeXML(packageManager));
+        __append(" install\n");
+        __append(__escapeXML(getPackageManagerRunScript('dev')));
+        __append("\n```\n\nEdit `src/routes/index.tsx` to get started. Add route files under\n`src/routes`; TanStack Router updates `src/routeTree.gen.ts` for you.\n\nBuild the production app with:\n\n```bash\n");
+        __append(__escapeXML(getPackageManagerRunScript('build')));
+        __append("\n```\n");
+        for (const addon of addOns.filter(addon => addon.readme)) {
+            __append("\n");
+            __append(addon.readmeIsEjs ? renderTemplate(addon.readme) : addon.readme);
+            __append("\n");
+        }
+        __append("\n");
+    }
+    else {
+        __append("Welcome to your new TanStack Start app!\n\n# Getting Started\n\nTo run this application:\n\n```bash\n");
+        __append(__escapeXML(packageManager));
+        __append(" install\n");
+        __append(__escapeXML(getPackageManagerRunScript('dev')));
+        __append("\n```\n\n# Building For Production\n\nTo build this application for production:\n\n```bash\n");
+        __append(__escapeXML(getPackageManagerRunScript('build')));
+        __append("\n```\n\n## Styling\n\nThis project uses [Tailwind CSS](https://tailwindcss.com/) for styling.\n\n### Removing Tailwind CSS\n\nIf you prefer not to use Tailwind CSS:\n\n1. Remove the demo pages in `src/routes/demo/`\n2. Replace the Tailwind import in `src/styles.css` with your own styles\n3. Remove `");
+        __append(__escapeXML(bundler === 'vite' ? 'tailwindcss()' : 'pluginTailwindcss()'));
+        __append("` from the plugins array in `");
+        __append(__escapeXML(bundler));
+        __append(".config.ts`\n4. Remove `");
+        __append(__escapeXML(bundler === 'vite' ? '@tailwindcss/vite' : '@rsbuild/plugin-tailwindcss'));
+        __append("` and `tailwindcss` from `package.json`\n");
+        if (addOnEnabled.biome || addOnEnabled.eslint) {
+            __append("\n## Linting & Formatting\n");
+            if (addOnEnabled.biome) {
+                __append("\nThis project uses [Biome](https://biomejs.dev/) for linting and formatting. The following scripts are available:\n");
+            }
+            __append("\n");
+            if (addOnEnabled.eslint) {
+                __append("\nThis project uses [eslint](https://eslint.org/) and [prettier](https://prettier.io/) for linting and formatting. Eslint is configured using [tanstack/eslint-config](https://tanstack.com/config/latest/docs/eslint). The following scripts are available:\n");
+            }
+            __append("\n```bash\n");
+            __append(__escapeXML(getPackageManagerRunScript('lint')));
+            __append("\n");
+            __append(__escapeXML(getPackageManagerRunScript('format')));
+            __append("\n");
+            __append(__escapeXML(getPackageManagerRunScript('check')));
+            __append("\n```\n");
+        }
+        __append("\n");
+        for (const addon of addOns.filter(addon => addon.readme)) {
+            __append("\n");
+            __append(addon.readmeIsEjs ? renderTemplate(addon.readme) : addon.readme);
+            __append("\n");
+        }
+        __append("\n\n## Routing\n\nThis project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.\n\n### Adding A Route\n\nTo add a new route to your application just add a new file in the `./src/routes` directory.\n\nTanStack will automatically generate the content of the route file for you.\n\nNow that you have two routes you can use a `Link` component to navigate between them.\n\n### Adding Links\n\nTo use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.\n\n```tsx\nimport { Link } from \"@tanstack/react-router\";\n```\n\nThen anywhere in your JSX you can use it like so:\n\n```tsx\n<Link to=\"/about\">About</Link>\n```\n\nThis will create a link that will navigate to the `/about` route.\n\nMore information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).\n\n### Using A Layout\n\nIn the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.\n\nHere is an example layout that includes a header:\n\n```tsx\nimport { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'\n\nexport const Route = createRootRoute({\n  head: () => ({\n    meta: [\n      { charSet: 'utf-8' },\n      { name: 'viewport', content: 'width=device-width, initial-scale=1' },\n      { title: 'My App' },\n    ],\n  }),\n  shellComponent: ({ children }) => (\n    <html lang=\"en\">\n      <head>\n        <HeadContent />\n      </head>\n      <body>\n        <header>\n          <nav>\n            <Link to=\"/\">Home</Link>\n            <Link to=\"/about\">About</Link>\n          </nav>\n        </header>\n        {children}\n        <Scripts />\n      </body>\n    </html>\n  ),\n})\n```\n\nMore information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).\n\n## Server Functions\n\nTanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.\n\n```tsx\nimport { createServerFn } from '@tanstack/react-start'\n\nconst getServerTime = createServerFn({\n  method: 'GET',\n}).handler(async () => {\n  return new Date().toISOString()\n})\n\n// Use in a component\nfunction MyComponent() {\n  const [time, setTime] = useState('')\n  \n  useEffect(() => {\n    getServerTime().then(setTime)\n  }, [])\n  \n  return <div>Server time: {time}</div>\n}\n```\n\n## API Routes\n\nYou can create API routes by using the `server` property in your route definitions:\n\n```tsx\nimport { createFileRoute } from '@tanstack/react-router'\nimport { json } from '@tanstack/react-start'\n\nexport const Route = createFileRoute('/api/hello')({\n  server: {\n    handlers: {\n      GET: () => json({ message: 'Hello, World!' }),\n    },\n  },\n})\n```\n\n## Data Fetching\n\nThere are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.\n\nFor example:\n\n```tsx\nimport { createFileRoute } from '@tanstack/react-router'\n\nexport const Route = createFileRoute('/people')({\n  loader: async () => {\n    const response = await fetch('https://swapi.dev/api/people')\n    return response.json()\n  },\n  component: PeopleComponent,\n})\n\nfunction PeopleComponent() {\n  const data = Route.useLoaderData()\n  return (\n    <ul>\n      {data.results.map((person) => (\n        <li key={person.name}>{person.name}</li>\n      ))}\n    </ul>\n  )\n}\n```\n\nLoaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).\n\n");
+        if (includeExamples) {
+            __append("\n# Demo files\n\nFiles prefixed with `demo` can be safely deleted. They are there to provide a starting point for you to play around with the features you've installed.\n");
+        }
+        __append("\n\n# Learn More\n\nYou can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).\n\nFor TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).\n");
+    }
+    return __output;
+}
+function __render_2cc85a1c_5032(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    if (!includeExamples) {
+        ignoreFile();
+        return;
+    }
+    __append("\nimport { Link } from '@tanstack/react-router'\n");
+    for (const integration of integrations.filter((i) => i.type === 'header-user')) {
+        __append("import ");
+        __append(__escapeXML(integration.jsName));
+        __append(" from '");
+        __append(__escapeXML(relativePath(integration.path)));
+        __append("'\n");
+    }
+    __append("import ThemeToggle from './ThemeToggle'\n\n");
+    const demoRoutes = [];
+    for (const addOn of addOns) {
+        for (const route of (addOn?.routes || []).filter((r) => r.url && r.name)) {
+            demoRoutes.push({ url: route.url, name: route.name });
+            for (const child of route.children || []) {
+                if (child?.url && child?.name) {
+                    demoRoutes.push({ url: child.url, name: child.name });
+                }
+            }
+        }
+    }
+    const userHeaders = integrations.filter((i) => i.type === 'header-user');
+    __append("\n\nexport default function Header() {\n  return (\n    <header className=\"sticky top-0 z-50 border-b border-[var(--line)] bg-[var(--header-bg)] px-4 backdrop-blur-lg\">\n      <nav className=\"page-wrap flex flex-wrap items-center gap-x-3 gap-y-2 py-3 sm:py-4\">\n        <h2 className=\"m-0 flex-shrink-0 text-base font-semibold tracking-tight\">\n          <Link\n            to=\"/\"\n            className=\"inline-flex items-center gap-2 rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-sm text-[var(--sea-ink)] no-underline shadow-[0_8px_24px_rgba(30,90,72,0.08)] sm:px-4 sm:py-2\"\n          >\n            <span className=\"h-2 w-2 rounded-full bg-[linear-gradient(90deg,#56c6be,#7ed3bf)]\" />\n            TanStack Start\n          </Link>\n        </h2>\n\n        <div className=\"order-3 flex w-full flex-wrap items-center gap-x-4 gap-y-1 pb-1 text-sm font-semibold sm:order-none sm:w-auto sm:flex-nowrap sm:pb-0\">\n          <Link to=\"/\" className=\"nav-link\" activeProps={{ className: 'nav-link is-active' }}>\n            Home\n          </Link>\n          <Link\n            to=\"/about\"\n            className=\"nav-link\"\n            activeProps={{ className: 'nav-link is-active' }}\n          >\n            About\n          </Link>\n          <a\n            href=\"https://tanstack.com/start/latest/docs/framework/react/overview\"\n            className=\"nav-link\"\n            target=\"_blank\"\n            rel=\"noreferrer\"\n          >\n            Docs\n          </a>\n          ");
+    if (demoRoutes.length > 0) {
+        __append("<details className=\"relative w-full sm:w-auto\">\n            <summary className=\"nav-link list-none cursor-pointer\">Demos</summary>\n            <div className=\"mt-2 min-w-56 rounded-xl border border-[var(--line)] bg-[var(--header-bg)] p-2 shadow-lg sm:absolute sm:right-0\">\n              ");
+        for (const route of demoRoutes) {
+            __append("<a\n                href=\"");
+            __append(__escapeXML(route.url));
+            __append("\"\n                className=\"block rounded-lg px-3 py-2 text-sm text-[var(--sea-ink-soft)] no-underline transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]\"\n              >\n                ");
+            __append(__escapeXML(route.name));
+            __append("\n              </a>\n              ");
+        }
+        __append("\n            </div>\n          </details>");
+    }
+    __append("\n        </div>\n\n        <div className=\"ml-auto flex items-center gap-1.5 sm:gap-2\">\n          <a\n            href=\"https://x.com/tan_stack\"\n            target=\"_blank\"\n            rel=\"noreferrer\"\n            className=\"hidden rounded-xl p-2 text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)] sm:block\"\n          >\n            <span className=\"sr-only\">Follow TanStack on X</span>\n            <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\" width=\"24\" height=\"24\">\n              <path\n                fill=\"currentColor\"\n                d=\"M12.6 1h2.2L10 6.48 15.64 15h-4.41L7.78 9.82 3.23 15H1l5.14-5.84L.72 1h4.52l3.12 4.73L12.6 1zm-.77 12.67h1.22L4.57 2.26H3.26l8.57 11.41z\"\n              />\n            </svg>\n          </a>\n          <a\n            href=\"https://github.com/TanStack\"\n            target=\"_blank\"\n            rel=\"noreferrer\"\n            className=\"hidden rounded-xl p-2 text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)] sm:block\"\n          >\n            <span className=\"sr-only\">Go to TanStack GitHub</span>\n            <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\" width=\"24\" height=\"24\">\n              <path\n                fill=\"currentColor\"\n                d=\"M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z\"\n              />\n            </svg>\n          </a>\n          ");
+    for (const integration of userHeaders) {
+        __append("<");
+        __append(__escapeXML(integration.jsName));
+        __append(" />\n          ");
+    }
+    __append("\n          <ThemeToggle />\n        </div>\n      </nav>\n    </header>\n  )\n}\n");
+    return __output;
+}
+function __render_5c627906_684(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    if (!routerOnly) {
+        ignoreFile();
+    }
+    __append("\nimport ReactDOM from 'react-dom/client'\nimport { RouterProvider } from '@tanstack/react-router'\nimport { getRouter } from './router'\n");
+    if (addOnEnabled.paraglide) {
+        __append("import { getLocale } from '#/paraglide/runtime'\n");
+    }
+    __append("\nconst router = getRouter()\n");
+    if (addOnEnabled.paraglide) {
+        __append("\nfunction updateDocumentLanguage() {\n  document.documentElement.lang = getLocale()\n}\n\nupdateDocumentLanguage()\nrouter.subscribe('onResolved', updateDocumentLanguage)\n");
+    }
+    __append("\n\nconst rootElement = document.getElementById('app')!\n\nif (!rootElement.innerHTML) {\n  const root = ReactDOM.createRoot(rootElement)\n  root.render(<RouterProvider router={router} />)\n}\n");
+    return __output;
+}
+function __render_75b6f029_10840(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    if (blank) {
+        __append("\n");
+        if (tailwind) {
+            __append("@import \"tailwindcss\";\n\n");
+        }
+        else {
+            __append("\n* {\n  box-sizing: border-box;\n}\n");
+        }
+        __append("\n\nbody {\n  margin: 0;\n  font-family: system-ui, sans-serif;\n}\n\nmain {\n  width: min(42rem, calc(100% - 2rem));\n  margin: 4rem auto;\n}\n");
+    }
+    else if (!includeExamples) {
+        __append("\n@import \"tailwindcss\";\n\nhtml,\nbody,\n#app {\n  min-height: 100%;\n}\n\nbody {\n  margin: 0;\n}\n");
+    }
+    else {
+        __append("\n@import url(\"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap\");\n@import \"tailwindcss\";\n@plugin \"@tailwindcss/typography\";\n\n@theme {\n  --font-sans: \"Manrope\", ui-sans-serif, system-ui, sans-serif;\n}\n\n:root {\n  --sea-ink: #173a40;\n  --sea-ink-soft: #416166;\n  --lagoon: #4fb8b2;\n  --lagoon-deep: #328f97;\n  --palm: #2f6a4a;\n  --sand: #e7f0e8;\n  --foam: #f3faf5;\n  --surface: rgba(255, 255, 255, 0.74);\n  --surface-strong: rgba(255, 255, 255, 0.9);\n  --line: rgba(23, 58, 64, 0.14);\n  --inset-glint: rgba(255, 255, 255, 0.82);\n  --kicker: rgba(47, 106, 74, 0.9);\n  --bg-base: #e7f3ec;\n  --header-bg: rgba(251, 255, 248, 0.84);\n  --chip-bg: rgba(255, 255, 255, 0.8);\n  --chip-line: rgba(47, 106, 74, 0.18);\n  --link-bg-hover: rgba(255, 255, 255, 0.9);\n  --hero-a: rgba(79, 184, 178, 0.36);\n  --hero-b: rgba(47, 106, 74, 0.2);\n}\n\n:root[data-theme=\"dark\"] {\n  --sea-ink: #d7ece8;\n  --sea-ink-soft: #afcdc8;\n  --lagoon: #60d7cf;\n  --lagoon-deep: #8de5db;\n  --palm: #6ec89a;\n  --sand: #0f1a1e;\n  --foam: #101d22;\n  --surface: rgba(16, 30, 34, 0.8);\n  --surface-strong: rgba(15, 27, 31, 0.92);\n  --line: rgba(141, 229, 219, 0.18);\n  --inset-glint: rgba(194, 247, 238, 0.14);\n  --kicker: #b8efe5;\n  --bg-base: #0a1418;\n  --header-bg: rgba(10, 20, 24, 0.8);\n  --chip-bg: rgba(13, 28, 32, 0.9);\n  --chip-line: rgba(141, 229, 219, 0.24);\n  --link-bg-hover: rgba(24, 44, 49, 0.8);\n  --hero-a: rgba(96, 215, 207, 0.18);\n  --hero-b: rgba(110, 200, 154, 0.12);\n}\n\n@media (prefers-color-scheme: dark) {\n  :root:not([data-theme=\"light\"]) {\n    --sea-ink: #d7ece8;\n    --sea-ink-soft: #afcdc8;\n    --lagoon: #60d7cf;\n    --lagoon-deep: #8de5db;\n    --palm: #6ec89a;\n    --sand: #0f1a1e;\n    --foam: #101d22;\n    --surface: rgba(16, 30, 34, 0.8);\n    --surface-strong: rgba(15, 27, 31, 0.92);\n    --line: rgba(141, 229, 219, 0.18);\n    --inset-glint: rgba(194, 247, 238, 0.14);\n    --kicker: #b8efe5;\n    --bg-base: #0a1418;\n    --header-bg: rgba(10, 20, 24, 0.8);\n    --chip-bg: rgba(13, 28, 32, 0.9);\n    --chip-line: rgba(141, 229, 219, 0.24);\n    --link-bg-hover: rgba(24, 44, 49, 0.8);\n    --hero-a: rgba(96, 215, 207, 0.18);\n    --hero-b: rgba(110, 200, 154, 0.12);\n  }\n}\n\nhtml,\nbody,\n#app {\n  min-height: 100%;\n}\n\nbody {\n  margin: 0;\n  color: var(--sea-ink);\n  font-family: var(--font-sans);\n  background-color: var(--bg-base);\n  background:\n    radial-gradient(1100px 620px at -8% -10%, var(--hero-a), transparent 58%),\n    radial-gradient(1050px 620px at 112% -12%, var(--hero-b), transparent 62%),\n    radial-gradient(720px 380px at 50% 115%, rgba(79, 184, 178, 0.1), transparent 68%),\n    linear-gradient(180deg, color-mix(in oklab, var(--sand) 68%, white) 0%, var(--foam) 44%, var(--bg-base) 100%);\n  overflow-x: hidden;\n  -webkit-font-smoothing: antialiased;\n  -moz-osx-font-smoothing: grayscale;\n}\n\nbody::before {\n  content: \"\";\n  position: fixed;\n  inset: 0;\n  pointer-events: none;\n  z-index: -1;\n  opacity: 0.28;\n  background:\n    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.8), transparent 34%),\n    radial-gradient(circle at 78% 26%, rgba(79, 184, 178, 0.2), transparent 42%),\n    radial-gradient(circle at 42% 82%, rgba(47, 106, 74, 0.14), transparent 36%);\n}\n\nbody::after {\n  content: \"\";\n  position: fixed;\n  inset: 0;\n  pointer-events: none;\n  z-index: -1;\n  opacity: 0.14;\n  background-image:\n    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),\n    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);\n  background-size: 28px 28px;\n  mask-image: radial-gradient(circle at 50% 30%, black, transparent 78%);\n}\n\na {\n  color: var(--lagoon-deep);\n  text-decoration-color: rgba(50, 143, 151, 0.4);\n  text-decoration-thickness: 1px;\n  text-underline-offset: 2px;\n}\n\na:hover {\n  color: #246f76;\n}\n\ncode {\n  font-size: 0.9em;\n  border: 1px solid var(--line);\n  background: color-mix(in oklab, var(--surface-strong) 82%, white 18%);\n  border-radius: 7px;\n  padding: 2px 7px;\n}\n\npre code {\n  border: 0;\n  background: transparent;\n  padding: 0;\n  border-radius: 0;\n  font-size: inherit;\n  color: inherit;\n}\n\n.page-wrap {\n  width: min(1080px, calc(100% - 2rem));\n  margin-inline: auto;\n}\n\n.display-title {\n  font-family: \"Fraunces\", Georgia, serif;\n}\n\n.island-shell {\n  border: 1px solid var(--line);\n  background: linear-gradient(165deg, var(--surface-strong), var(--surface));\n  box-shadow:\n    0 1px 0 var(--inset-glint) inset,\n    0 22px 44px rgba(30, 90, 72, 0.1),\n    0 6px 18px rgba(23, 58, 64, 0.08);\n  backdrop-filter: blur(4px);\n}\n\n.feature-card {\n  background: linear-gradient(165deg, color-mix(in oklab, var(--surface-strong) 93%, white 7%), var(--surface));\n  box-shadow:\n    0 1px 0 var(--inset-glint) inset,\n    0 18px 34px rgba(30, 90, 72, 0.1),\n    0 4px 14px rgba(23, 58, 64, 0.06);\n}\n\n.feature-card:hover {\n  transform: translateY(-2px);\n  border-color: color-mix(in oklab, var(--lagoon-deep) 35%, var(--line));\n}\n\n.demo-page {\n  width: min(1080px, calc(100% - 2rem));\n  margin-inline: auto;\n  padding-block: clamp(2.25rem, 6vw, 4.5rem);\n  color: var(--sea-ink);\n}\n\n.demo-page-wide {\n  width: min(1280px, calc(100% - 2rem));\n}\n\n.demo-center {\n  min-height: calc(100vh - 13rem);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n}\n\n.demo-panel,\n.demo-card {\n  border: 1px solid var(--line);\n  background: linear-gradient(165deg, var(--surface-strong), var(--surface));\n  box-shadow:\n    0 1px 0 var(--inset-glint) inset,\n    0 18px 34px rgba(30, 90, 72, 0.1),\n    0 4px 14px rgba(23, 58, 64, 0.06);\n  backdrop-filter: blur(4px);\n}\n\n.demo-panel {\n  border-radius: 1.25rem;\n  padding: clamp(1.25rem, 4vw, 2rem);\n}\n\n.demo-card {\n  border-radius: 1rem;\n  padding: 1rem;\n}\n\n.demo-title {\n  margin: 0;\n  color: var(--sea-ink);\n  font-size: clamp(1.75rem, 4vw, 2.75rem);\n  line-height: 1.05;\n  font-weight: 800;\n  letter-spacing: 0;\n}\n\n.demo-section-title {\n  margin: 0;\n  color: var(--sea-ink);\n  font-size: 1rem;\n  font-weight: 700;\n}\n\n.demo-muted {\n  color: var(--sea-ink-soft);\n}\n\n.demo-input,\n.demo-select,\n.demo-textarea {\n  width: 100%;\n  border: 1px solid var(--line);\n  border-radius: 0.75rem;\n  background: color-mix(in oklab, var(--surface-strong) 88%, white 12%);\n  color: var(--sea-ink);\n  outline: none;\n  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;\n}\n\n.demo-input,\n.demo-select {\n  padding: 0.7rem 0.9rem;\n}\n\n.demo-input-fit {\n  width: auto;\n}\n\n.demo-textarea {\n  min-height: 7rem;\n  padding: 0.8rem 0.9rem;\n  resize: vertical;\n}\n\n.demo-input:focus,\n.demo-select:focus,\n.demo-textarea:focus {\n  border-color: color-mix(in oklab, var(--lagoon-deep) 58%, var(--line));\n  box-shadow: 0 0 0 3px color-mix(in oklab, var(--lagoon) 24%, transparent);\n}\n\n.demo-button {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 0.5rem;\n  border: 1px solid color-mix(in oklab, var(--lagoon-deep) 34%, var(--line));\n  border-radius: 0.85rem;\n  background: color-mix(in oklab, var(--lagoon) 22%, var(--surface-strong));\n  color: var(--sea-ink);\n  padding: 0.72rem 1rem;\n  font-size: 0.9rem;\n  font-weight: 700;\n  line-height: 1;\n  cursor: pointer;\n}\n\n.demo-button:hover {\n  transform: translateY(-1px);\n  background: color-mix(in oklab, var(--lagoon) 30%, var(--surface-strong));\n}\n\n.demo-button:disabled {\n  cursor: not-allowed;\n  opacity: 0.55;\n  transform: none;\n}\n\n.demo-button-secondary {\n  border-color: var(--line);\n  background: color-mix(in oklab, var(--surface-strong) 74%, transparent);\n  color: var(--sea-ink-soft);\n}\n\n.demo-button-danger {\n  border-color: rgba(196, 71, 71, 0.28);\n  background: rgba(196, 71, 71, 0.1);\n  color: #9f3030;\n}\n\n.demo-list-item {\n  border: 1px solid var(--line);\n  border-radius: 0.9rem;\n  background: color-mix(in oklab, var(--chip-bg) 82%, transparent);\n  padding: 0.9rem 1rem;\n}\n\n.demo-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.35rem;\n  border: 1px solid var(--chip-line);\n  border-radius: 999px;\n  background: var(--chip-bg);\n  color: var(--sea-ink-soft);\n  padding: 0.35rem 0.65rem;\n  font-size: 0.75rem;\n  font-weight: 700;\n}\n\n.demo-alert {\n  border: 1px solid rgba(193, 126, 42, 0.3);\n  border-radius: 1rem;\n  background: rgba(193, 126, 42, 0.1);\n  color: var(--sea-ink);\n  padding: 1rem;\n}\n\n.demo-alert-danger {\n  border-color: rgba(196, 71, 71, 0.3);\n  background: rgba(196, 71, 71, 0.1);\n}\n\n.demo-code-block {\n  border: 1px solid var(--line);\n  border-radius: 1rem;\n  background: color-mix(in oklab, var(--chip-bg) 88%, transparent);\n  color: var(--sea-ink);\n  padding: 1rem;\n}\n\n.demo-table-shell {\n  overflow-x: auto;\n  border: 1px solid var(--line);\n  border-radius: 1rem;\n  background: color-mix(in oklab, var(--surface-strong) 78%, transparent);\n}\n\n.demo-table {\n  width: 100%;\n  border-collapse: collapse;\n  color: var(--sea-ink);\n}\n\n.demo-table th,\n.demo-table td {\n  border-bottom: 1px solid var(--line);\n  padding: 0.75rem 1rem;\n  text-align: left;\n}\n\n.demo-table th {\n  background: color-mix(in oklab, var(--chip-bg) 88%, transparent);\n  color: var(--sea-ink);\n  font-weight: 700;\n}\n\n.demo-table tr:hover td {\n  background: color-mix(in oklab, var(--lagoon) 8%, transparent);\n}\n\nbutton,\n.island-shell,\na {\n  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease,\n    transform 180ms ease;\n}\n\n.island-kicker {\n  letter-spacing: 0.16em;\n  text-transform: uppercase;\n  font-weight: 700;\n  font-size: 0.69rem;\n  color: var(--kicker);\n}\n\n.nav-link {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  text-decoration: none;\n  color: var(--sea-ink-soft);\n}\n\n.nav-link::after {\n  content: \"\";\n  position: absolute;\n  left: 0;\n  bottom: -6px;\n  width: 100%;\n  height: 2px;\n  transform: scaleX(0);\n  transform-origin: left;\n  background: linear-gradient(90deg, var(--lagoon), #7ed3bf);\n  transition: transform 170ms ease;\n}\n\n.nav-link:hover,\n.nav-link.is-active {\n  color: var(--sea-ink);\n}\n\n.nav-link:hover::after,\n.nav-link.is-active::after {\n  transform: scaleX(1);\n}\n\n@media (max-width: 640px) {\n  .nav-link::after {\n    bottom: -4px;\n  }\n}\n\n.site-footer {\n  border-top: 1px solid var(--line);\n  background: color-mix(in oklab, var(--header-bg) 84%, transparent 16%);\n}\n\n.rise-in {\n  animation: rise-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both;\n}\n\n@keyframes rise-in {\n  from {\n    opacity: 0;\n    transform: translateY(12px);\n  }\n  to {\n    opacity: 1;\n    transform: translateY(0);\n  }\n}\n");
+    }
+    __append("\n");
+    return __output;
+}
+function __render_7cff1616_1120(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    const sentryWorker = addOnEnabled.sentry && addOnEnabled.cloudflare;
+    if (routerOnly || (!addOnEnabled.clerk && !addOnEnabled.workos && !sentryWorker)) {
+        ignoreFile();
+        return;
+    }
+    __append("\nimport { createCsrfMiddleware, createStart } from '@tanstack/react-start'\n");
+    if (sentryWorker) {
+        __append("import {\n  sentryGlobalFunctionMiddleware,\n  sentryGlobalRequestMiddleware,\n} from '@sentry/tanstackstart-react'\n");
+    }
+    if (addOnEnabled.clerk) {
+        __append("\nimport { clerkMiddleware } from '@clerk/tanstack-react-start/server'\n");
+    }
+    __append("\n");
+    if (addOnEnabled.workos) {
+        __append("\nimport { authkitMiddleware } from '@workos/authkit-tanstack-react-start'\n");
+    }
+    __append("\n\nconst csrfMiddleware = createCsrfMiddleware({\n  filter: (context) => context.handlerType === 'serverFn',\n})\n\nexport const startInstance = createStart(() => ({\n  requestMiddleware: [\n    ");
+    if (sentryWorker) {
+        __append("sentryGlobalRequestMiddleware,");
+    }
+    __append("\n    csrfMiddleware,\n    ");
+    if (addOnEnabled.clerk) {
+        __append("clerkMiddleware(),");
+    }
+    __append("\n    ");
+    if (addOnEnabled.workos) {
+        __append("authkitMiddleware(),");
+    }
+    __append("\n  ],\n  ");
+    if (sentryWorker) {
+        __append("functionMiddleware: [sentryGlobalFunctionMiddleware],\n  ");
+    }
+    __append("\n}))\n");
+    return __output;
+}
+function __render_87a7d88e_1010(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    if (bundler !== 'rsbuild') {
+        ignoreFile();
+    }
+    __append("import { defineConfig } from '@rsbuild/core'\nimport { pluginReact } from '@rsbuild/plugin-react'\n");
+    if (tailwind) {
+        __append("import { pluginTailwindcss } from '@rsbuild/plugin-tailwindcss'\n");
+    }
+    if (routerOnly) {
+        __append("import { tanstackRouter } from '@tanstack/router-plugin/rspack'\n");
+    }
+    else {
+        __append("import { tanstackStart } from '@tanstack/react-start/plugin/rsbuild'\n");
+    }
+    __append("export default defineConfig({\n  server: {\n    port: 3000,\n  },\n  ");
+    if (routerOnly) {
+        __append("source: {\n    entry: {\n      index: './src/main.tsx',\n    },\n  },\n  html: {\n    mountId: 'app',\n    title: '");
+        __append(__escapeXML(projectName));
+        __append("',\n  },\n  ");
+    }
+    __append("plugins: [\n    pluginReact(),\n    ");
+    if (tailwind) {
+        __append("pluginTailwindcss(),");
+    }
+    __append("\n    ");
+    if (!routerOnly) {
+        __append("tanstackStart(),");
+    }
+    __append("\n  ],\n  ");
+    if (routerOnly) {
+        __append("tools: {\n    rspack: {\n      plugins: [\n        tanstackRouter({\n          target: 'react',\n          autoCodeSplitting: true,\n        }),\n      ],\n    },\n  },\n  ");
+    }
+    __append("})\n");
+    return __output;
+}
+function __render_a71016e6_2355(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    if (!includeExamples) {
+        ignoreFile();
+        return;
+    }
+    __append("\nexport default function Footer() {\n  const year = new Date().getFullYear()\n\n  return (\n    <footer className=\"mt-20 border-t border-[var(--line)] px-4 pt-10 pb-14 text-[var(--sea-ink-soft)]\">\n      <div className=\"page-wrap flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left\">\n        <p className=\"m-0 text-sm\">&copy; {year} Your name here. All rights reserved.</p>\n        <p className=\"island-kicker m-0\">Built with TanStack Start</p>\n      </div>\n      <div className=\"mt-4 flex justify-center gap-4\">\n        <a\n          href=\"https://x.com/tan_stack\"\n          target=\"_blank\"\n          rel=\"noreferrer\"\n          className=\"rounded-xl p-2 text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]\"\n        >\n          <span className=\"sr-only\">Follow TanStack on X</span>\n          <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\" width=\"32\" height=\"32\">\n            <path\n              fill=\"currentColor\"\n              d=\"M12.6 1h2.2L10 6.48 15.64 15h-4.41L7.78 9.82 3.23 15H1l5.14-5.84L.72 1h4.52l3.12 4.73L12.6 1zm-.77 12.67h1.22L4.57 2.26H3.26l8.57 11.41z\"\n            />\n          </svg>\n        </a>\n        <a\n          href=\"https://github.com/TanStack\"\n          target=\"_blank\"\n          rel=\"noreferrer\"\n          className=\"rounded-xl p-2 text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]\"\n        >\n          <span className=\"sr-only\">Go to TanStack GitHub</span>\n          <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\" width=\"32\" height=\"32\">\n            <path\n              fill=\"currentColor\"\n              d=\"M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z\"\n            />\n          </svg>\n        </a>\n      </div>\n    </footer>\n  )\n}\n");
+    return __output;
+}
+function __render_b1a58b51_856(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    if (!includeExamples) {
+        ignoreFile();
+        return;
+    }
+    __append("\nimport { createFileRoute } from '@tanstack/react-router'\n\nexport const Route = createFileRoute('/about')({\n  component: About,\n})\n\nfunction About() {\n  return (\n    <main className=\"page-wrap px-4 py-12\">\n      <section className=\"island-shell rounded-2xl p-6 sm:p-8\">\n        <p className=\"island-kicker mb-2\">About</p>\n        <h1 className=\"display-title mb-3 text-4xl font-bold text-[var(--sea-ink)] sm:text-5xl\">\n          A small starter with room to grow.\n        </h1>\n        <p className=\"m-0 max-w-3xl text-base leading-8 text-[var(--sea-ink-soft)]\">\n          TanStack Start gives you type-safe routing, server functions, and modern SSR defaults.\n          Use this as a clean foundation, then layer in your own routes, styling, and add-ons.\n        </p>\n      </section>\n    </main>\n  )\n}\n");
+    return __output;
+}
+function __render_b1dc61cc_3632(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    if (!includeExamples) {
+        ignoreFile();
+        return;
+    }
+    __append("\n");
+    if (addOnEnabled.themer) {
+        __append("\nimport { useEffect, useState } from 'react'\nimport { useTheme } from '@lonik/themer'\n\nexport default function ThemeToggle() {\n  const { theme, setTheme } = useTheme()\n  const [mounted, setMounted] = useState(false)\n  useEffect(() => setMounted(true), [])\n  const mode = mounted ? theme : undefined\n  let nextMode: 'light' | 'dark' | 'system' = 'light'\n  if (mode === 'light') {\n    nextMode = 'dark'\n  }\n  if (mode === 'dark') {\n    nextMode = 'system'\n  }\n  let modeLabel = 'Theme'\n  if (mode === 'system') {\n    modeLabel = 'Auto'\n  }\n  if (mode === 'dark') {\n    modeLabel = 'Dark'\n  }\n  if (mode === 'light') {\n    modeLabel = 'Light'\n  }\n  const label = mode ? `Theme mode: ${mode}. Click to switch mode.` : 'Switch theme'\n  return (\n    <button\n      type=\"button\"\n      onClick={() => setTheme(nextMode)}\n      aria-label={label}\n      title={label}\n      className=\"rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--sea-ink)] shadow-[0_8px_22px_rgba(30,90,72,0.08)] transition hover:-translate-y-0.5\"\n    >\n      {modeLabel}\n    </button>\n  )\n}\n");
+    }
+    else {
+        __append("\nimport { useEffect, useState } from 'react'\n\ntype ThemeMode = 'light' | 'dark' | 'auto'\n\nfunction getInitialMode(): ThemeMode {\n  if (typeof window === 'undefined') {\n    return 'auto'\n  }\n\n  const stored = window.localStorage.getItem('theme')\n  if (stored === 'light' || stored === 'dark' || stored === 'auto') {\n    return stored\n  }\n\n  return 'auto'\n}\n\nfunction applyThemeMode(mode: ThemeMode) {\n  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches\n  let resolved = prefersDark ? 'dark' : 'light'\n  if (mode !== 'auto') {\n    resolved = mode\n  }\n\n  document.documentElement.classList.remove('light', 'dark')\n  document.documentElement.classList.add(resolved)\n\n  if (mode === 'auto') {\n    document.documentElement.removeAttribute('data-theme')\n  } else {\n    document.documentElement.setAttribute('data-theme', mode)\n  }\n\n  document.documentElement.style.colorScheme = resolved\n}\n\nexport default function ThemeToggle() {\n  const [mode, setMode] = useState<ThemeMode>('auto')\n\n  useEffect(() => {\n    const initialMode = getInitialMode()\n    setMode(initialMode)\n    applyThemeMode(initialMode)\n  }, [])\n\n  useEffect(() => {\n    if (mode !== 'auto') {\n      return\n    }\n\n    const media = window.matchMedia('(prefers-color-scheme: dark)')\n    const onChange = () => applyThemeMode('auto')\n\n    media.addEventListener('change', onChange)\n    return () => {\n      media.removeEventListener('change', onChange)\n    }\n  }, [mode])\n\n  function toggleMode() {\n    let nextMode: ThemeMode = 'light'\n    if (mode === 'light') {\n      nextMode = 'dark'\n    }\n    if (mode === 'dark') {\n      nextMode = 'auto'\n    }\n    setMode(nextMode)\n    applyThemeMode(nextMode)\n    window.localStorage.setItem('theme', nextMode)\n  }\n\n  let modeLabel = 'Light'\n  if (mode === 'auto') {\n    modeLabel = 'Auto'\n  }\n  if (mode === 'dark') {\n    modeLabel = 'Dark'\n  }\n\n  const label =\n    mode === 'auto'\n      ? 'Theme mode: auto (system). Click to switch to light mode.'\n      : `Theme mode: ${mode}. Click to switch mode.`\n\n  return (\n    <button\n      type=\"button\"\n      onClick={toggleMode}\n      aria-label={label}\n      title={label}\n      className=\"rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--sea-ink)] shadow-[0_8px_22px_rgba(30,90,72,0.08)] transition hover:-translate-y-0.5\"\n    >\n      {modeLabel}\n    </button>\n  )\n}\n\n");
+    }
+    __append("\n");
+    return __output;
+}
+function __render_c6b2fd71_366(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    if (!routerOnly || bundler !== 'vite') {
+        ignoreFile();
+    }
+    __append("\n<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>");
+    __append(__escapeXML(projectName));
+    __append("</title>\n  </head>\n  <body>\n    <div id=\"app\"></div>\n    <script type=\"module\" src=\"/src/main.tsx\"></script>\n  </body>\n</html>\n");
+    return __output;
+}
+function __render_c7893d0e_9331(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    const themeInitScript = "(function(){try{var stored=null;try{stored=window.localStorage.getItem('theme')}catch(e){}var mode=(stored==='light'||stored==='dark'||stored==='auto')?stored:'auto';var prefersDark=window.matchMedia('(prefers-color-scheme: dark)').matches;var resolved=mode==='auto'?(prefersDark?'dark':'light'):mode;var root=document.documentElement;root.classList.remove('light','dark');root.classList.add(resolved);if(mode==='auto'){root.removeAttribute('data-theme')}else{root.setAttribute('data-theme',mode)}root.style.colorScheme=resolved;}catch(e){}})();";
+    const showDevtools = !blank || integrations.some((integration) => integration.type === 'devtools');
+    if (routerOnly) {
+        __append("\nimport { Outlet, createRootRoute } from '@tanstack/react-router'\n");
+        if (showDevtools) {
+            __append("\nimport { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'\nimport { TanStackDevtools } from '@tanstack/react-devtools'\n");
+        }
+        __append("\n\nimport '../styles.css'\n\nexport const Route = createRootRoute({\n  component: RootComponent,\n})\n\nfunction RootComponent() {\n  return (\n    <>\n      <Outlet />\n      ");
+        if (showDevtools) {
+            __append("<TanStackDevtools\n        config={{\n          position: 'bottom-right',\n        }}\n        plugins={[\n          {\n            name: 'TanStack Router',\n            render: <TanStackRouterDevtoolsPanel />,\n          },\n        ]}\n      />");
+        }
+        __append("\n    </>\n  )\n}\n");
+    }
+    else if (!includeExamples || blank) {
+        __append("\n");
+        let hasContext = addOnEnabled["apollo-client"] || addOnEnabled["tanstack-query"];
+        __append("\nimport {\n  HeadContent, Scripts, ");
+        if (addOnEnabled.themer) {
+            __append("ScriptOnce, ");
+        }
+        if (hasContext) {
+            __append("createRootRouteWithContext");
+        }
+        else {
+            __append("createRootRoute");
+        }
+        __append(" } from '@tanstack/react-router'\n");
+        if (showDevtools) {
+            __append("import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';\nimport { TanStackDevtools } from '@tanstack/react-devtools'\n");
+        }
+        __append("\n");
+        for (const integration of integrations.filter(i => i.type === 'layout' || i.type === 'provider' || i.type === 'devtools')) {
+            __append("\nimport ");
+            __append(__escapeXML(integration.jsName));
+            __append(" from '");
+            __append(__escapeXML(relativePath(integration.path, true)));
+            __append("'\n");
+        }
+        if (addOnEnabled.paraglide) {
+            __append("\nimport { getLocale } from '#/paraglide/runtime'\n");
+        }
+        __append("\nimport appCss from '../styles.css?url'\n");
+        if (addOnEnabled.themer) {
+            __append("\nconst THEME_INIT_SCRIPT = ");
+            __append(JSON.stringify(themeInitScript));
+            __append("\n");
+        }
+        __append("\n");
+        if (addOnEnabled["apollo-client"]) {
+            __append("\nimport type { ApolloClientIntegration } from \"@apollo/client-integration-tanstack-start\";\n");
+        }
+        __append("\n");
+        if (addOnEnabled["tanstack-query"]) {
+            __append("\nimport type { QueryClient } from '@tanstack/react-query'\n");
+            if (addOnEnabled.tRPC) {
+                __append("\nimport type { TRPCRouter } from '#/integrations/trpc/router'\nimport type { TRPCOptionsProxy } from '@trpc/tanstack-react-query'\n");
+            }
+            __append("\n");
+        }
+        __append("\n");
+        if (hasContext) {
+            __append("\ninterface MyRouterContext ");
+            if (addOnEnabled["apollo-client"]) {
+                __append(" extends ApolloClientIntegration.RouterContext ");
+            }
+            __append("{\n");
+            if (addOnEnabled["tanstack-query"]) {
+                __append("\n  queryClient: QueryClient\n  ");
+                if (addOnEnabled.tRPC) {
+                    __append("\n  trpc: TRPCOptionsProxy<TRPCRouter>\n  ");
+                }
+                __append("\n");
+            }
+            __append("\n}");
+        }
+        __append("\n\nexport const Route = ");
+        if (hasContext) {
+            __append("createRootRouteWithContext<MyRouterContext>()");
+        }
+        else {
+            __append("createRootRoute");
+        }
+        __append("({\n");
+        if (addOnEnabled.paraglide) {
+            __append("\n  beforeLoad: async () => {\n    // Other redirect strategies are possible; see\n    // https://github.com/TanStack/router/tree/main/examples/react/i18n-paraglide#offline-redirect\n    if (typeof document !== 'undefined') {\n      document.documentElement.setAttribute('lang', getLocale())\n    }\n  },\n");
+        }
+        __append("\n  head: () => ({\n    meta: [\n      {\n        charSet: 'utf-8',\n      },\n      {\n        name: 'viewport',\n        content: 'width=device-width, initial-scale=1',\n      },\n      {\n        title: 'TanStack Start Starter',\n      },\n    ],\n    links: [\n      { rel: 'icon', href: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E' },\n      {\n        rel: 'stylesheet',\n        href: appCss,\n      },\n    ],\n  }),\n  shellComponent: RootDocument\n})\n\nfunction RootDocument({ children }: { children: React.ReactNode }) {\n  return (\n      ");
+        if (addOnEnabled.paraglide) {
+            __append("<html lang={getLocale()}");
+            if (addOnEnabled.themer) {
+                __append(" suppressHydrationWarning");
+            }
+            __append(">");
+        }
+        else {
+            __append("<html lang=\"en\"");
+            if (addOnEnabled.themer) {
+                __append(" suppressHydrationWarning");
+            }
+            __append(">");
+        }
+        __append("\n      <head>\n        ");
+        if (addOnEnabled.themer) {
+            __append("<ScriptOnce>{THEME_INIT_SCRIPT}</ScriptOnce>");
+        }
+        __append("\n        <HeadContent />\n      </head>\n      <body>\n        ");
+        for (const integration of integrations.filter(i => i.type === 'provider')) {
+            __append("<");
+            __append(__escapeXML(integration.jsName));
+            __append(">\n        ");
+        }
+        __append("{children}\n          ");
+        if (showDevtools) {
+            __append("<TanStackDevtools\n            config={{\n              position: 'bottom-right',\n            }}\n            plugins={[\n              {\n                name: 'Tanstack Router',\n                render: <TanStackRouterDevtoolsPanel />,\n              },\n              ");
+            for (const integration of integrations.filter(i => i.type === 'devtools')) {
+                __append(__escapeXML(integration.jsName));
+                __append(",");
+            }
+            __append("\n            ]}\n          />");
+        }
+        __append("\n          ");
+        for (const integration of integrations.filter(i => i.type === 'layout')) {
+            __append("<");
+            __append(__escapeXML(integration.jsName));
+            __append(" />\n          ");
+        }
+        for (const integration of integrations.filter(i => i.type === 'provider').reverse()) {
+            __append("</");
+            __append(__escapeXML(integration.jsName));
+            __append(">\n        ");
+        }
+        __append("<Scripts />\n      </body>\n    </html>\n  )\n}\n");
+    }
+    else {
+        __append("\n");
+        let hasContext = addOnEnabled["apollo-client"] || addOnEnabled["tanstack-query"];
+        __append("\nimport {\n  HeadContent, Scripts, ScriptOnce, ");
+        if (hasContext) {
+            __append("createRootRouteWithContext");
+        }
+        else {
+            __append("createRootRoute");
+        }
+        __append(" } from '@tanstack/react-router'\nimport { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';\nimport { TanStackDevtools } from '@tanstack/react-devtools'\nimport Footer from '../components/Footer'\nimport Header from '../components/Header'\n");
+        for (const integration of integrations.filter(i => i.type === 'layout' || i.type === 'provider' || i.type === 'devtools')) {
+            __append("\nimport ");
+            __append(__escapeXML(integration.jsName));
+            __append(" from '");
+            __append(__escapeXML(relativePath(integration.path, true)));
+            __append("'\n");
+        }
+        if (addOnEnabled.paraglide) {
+            __append("\nimport { getLocale } from '#/paraglide/runtime'\n");
+        }
+        __append("\nimport appCss from '../styles.css?url'\n");
+        if (addOnEnabled["apollo-client"]) {
+            __append("\nimport type { ApolloClientIntegration } from \"@apollo/client-integration-tanstack-start\";\n");
+        }
+        __append("\n");
+        if (addOnEnabled["tanstack-query"]) {
+            __append("\nimport type { QueryClient } from '@tanstack/react-query'\n");
+            if (addOnEnabled.tRPC) {
+                __append("\nimport type { TRPCRouter } from '#/integrations/trpc/router'\nimport type { TRPCOptionsProxy } from '@trpc/tanstack-react-query'\n");
+            }
+            __append("\n");
+        }
+        __append("\n");
+        if (hasContext) {
+            __append("\ninterface MyRouterContext ");
+            if (addOnEnabled["apollo-client"]) {
+                __append(" extends ApolloClientIntegration.RouterContext ");
+            }
+            __append("{\n");
+            if (addOnEnabled["tanstack-query"]) {
+                __append("\n  queryClient: QueryClient\n  ");
+                if (addOnEnabled.tRPC) {
+                    __append("\n  trpc: TRPCOptionsProxy<TRPCRouter>\n  ");
+                }
+                __append("\n");
+            }
+            __append("\n}");
+        }
+        __append("\n\nconst THEME_INIT_SCRIPT = ");
+        __append(JSON.stringify(themeInitScript));
+        __append("\n\nexport const Route = ");
+        if (hasContext) {
+            __append("createRootRouteWithContext<MyRouterContext>()");
+        }
+        else {
+            __append("createRootRoute");
+        }
+        __append("({\n");
+        if (addOnEnabled.paraglide) {
+            __append("\n  beforeLoad: async () => {\n    // Other redirect strategies are possible; see\n    // https://github.com/TanStack/router/tree/main/examples/react/i18n-paraglide#offline-redirect\n    if (typeof document !== 'undefined') {\n      document.documentElement.setAttribute('lang', getLocale())\n    }\n  },\n");
+        }
+        __append("\n  head: () => ({\n    meta: [\n      {\n        charSet: 'utf-8',\n      },\n      {\n        name: 'viewport',\n        content: 'width=device-width, initial-scale=1',\n      },\n      {\n        title: 'TanStack Start Starter',\n      },\n    ],\n    links: [\n      { rel: 'icon', href: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E' },\n      {\n        rel: 'stylesheet',\n        href: appCss,\n      },\n    ],\n  }),\n  shellComponent: RootDocument\n})\n\nfunction RootDocument({ children }: { children: React.ReactNode }) {\n  return (\n      ");
+        if (addOnEnabled.paraglide) {
+            __append("<html lang={getLocale()} suppressHydrationWarning>");
+        }
+        else {
+            __append("<html lang=\"en\" suppressHydrationWarning>");
+        }
+        __append("\n      <head>\n        <ScriptOnce>{THEME_INIT_SCRIPT}</ScriptOnce>\n        <HeadContent />\n      </head>\n      <body className=\"font-sans [overflow-wrap:anywhere] antialiased selection:bg-[rgba(79,184,178,0.24)]\">\n        ");
+        for (const integration of integrations.filter(i => i.type === 'provider')) {
+            __append("<");
+            __append(__escapeXML(integration.jsName));
+            __append(">\n        ");
+        }
+        __append("<Header />\n        {children}\n        <Footer />\n          <TanStackDevtools\n            config={{\n              position: 'bottom-right',\n            }}\n            plugins={[\n              {\n                name: 'Tanstack Router',\n                render: <TanStackRouterDevtoolsPanel />,\n              },\n              ");
+        for (const integration of integrations.filter(i => i.type === 'devtools')) {
+            __append(__escapeXML(integration.jsName));
+            __append(",");
+        }
+        __append("\n            ]}\n          />\n          ");
+        for (const integration of integrations.filter(i => i.type === 'layout')) {
+            __append("<");
+            __append(__escapeXML(integration.jsName));
+            __append(" />\n          ");
+        }
+        for (const integration of integrations.filter(i => i.type === 'provider').reverse()) {
+            __append("</");
+            __append(__escapeXML(integration.jsName));
+            __append(">\n        ");
+        }
+        __append("<Scripts />\n      </body>\n    </html>\n  )\n}\n");
+    }
+    __append("\n");
+    return __output;
+}
+function __render_d769803b_2058(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    __append("import { createRouter as createTanStackRouter } from '@tanstack/react-router'\nimport { routeTree } from './routeTree.gen'\n");
+    if (addOnEnabled.paraglide) {
+        __append("import { deLocalizeUrl, localizeUrl } from './paraglide/runtime'\n");
+    }
+    if (addOnEnabled['tanstack-query']) {
+        if (addOnEnabled.tRPC || routerOnly) {
+            __append("\nimport type { ReactNode } from 'react'");
+        }
+        __append("\n");
+        if (routerOnly) {
+            __append("\nimport { QueryClientProvider } from '@tanstack/react-query'\n");
+        }
+        else {
+            __append("\nimport { setupRouterSsrQueryIntegration } from \"@tanstack/react-router-ssr-query\";\n");
+        }
+        __append("\nimport ");
+        if (addOnEnabled.tRPC) {
+            __append("TanstackQueryProvider, ");
+        }
+        __append("{ getContext } from './integrations/tanstack-query/root-provider'\n");
+    }
+    __append("\n\nexport function getRouter() {\n  ");
+    if (addOnEnabled['tanstack-query']) {
+        __append("\n  const context = getContext();\n  ");
+    }
+    __append("\n  \n  const router = createTanStackRouter({\n    routeTree,");
+    if (addOnEnabled['tanstack-query']) {
+        __append("\n    context,");
+    }
+    else if (addOnEnabled['apollo-client']) {
+        __append("\n    context: {} as any,\n");
+    }
+    __append("\n    scrollRestoration: true,\n    defaultPreload: 'intent',\n    defaultPreloadStaleTime: 0,\n    ");
+    if (addOnEnabled.paraglide) {
+        __append("rewrite: {\n      input: ({ url }) => deLocalizeUrl(url),\n      output: ({ url }) => localizeUrl(url),\n    },\n    ");
+    }
+    __append("    ");
+    if (addOnEnabled['tanstack-query'] && (addOnEnabled.tRPC || routerOnly)) {
+        __append("\n    Wrap: (props: { children: ReactNode }) => {\n      return (\n        ");
+        if (routerOnly) {
+            __append("<QueryClientProvider client={context.queryClient}>");
+        }
+        __append("\n        ");
+        if (addOnEnabled.tRPC) {
+            __append("<TanstackQueryProvider context={context}>");
+        }
+        __append("\n            {props.children}\n        ");
+        if (addOnEnabled.tRPC) {
+            __append("</TanstackQueryProvider>");
+        }
+        __append("\n        ");
+        if (routerOnly) {
+            __append("</QueryClientProvider>");
+        }
+        __append("\n        );\n      },\n    ");
+    }
+    __append("\n  })\n\n");
+    if (addOnEnabled['tanstack-query'] && !routerOnly) {
+        __append("\n  setupRouterSsrQueryIntegration({ router, queryClient: context.queryClient })\n");
+    }
+    __append("\n\n  return router\n}\n\ndeclare module '@tanstack/react-router' {\n  interface Register {\n    router: ReturnType<typeof getRouter>\n  }\n}\n");
+    return __output;
+}
+function __render_de796a29_811(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    __append("{\n  \"files.watcherExclude\": {\n    \"**/routeTree.gen.ts\": true\n  },\n  \"search.exclude\": {\n    \"**/routeTree.gen.ts\": true\n  },\n  \"files.readonlyInclude\": {\n    \"**/routeTree.gen.ts\": true\n  }");
+    if (addOnEnabled.biome) {
+        __append(",\n  \"[javascript]\": {\n    \"editor.defaultFormatter\": \"biomejs.biome\"\n  },\n  \"[javascriptreact]\": {\n    \"editor.defaultFormatter\": \"biomejs.biome\"\n  },\n  \"[typescript]\": {\n    \"editor.defaultFormatter\": \"biomejs.biome\"\n  },\n  \"[typescriptreact]\": {\n    \"editor.defaultFormatter\": \"biomejs.biome\"\n  },\n  \"[json]\": {\n    \"editor.defaultFormatter\": \"biomejs.biome\"\n  },\n  \"[jsonc]\": {\n    \"editor.defaultFormatter\": \"biomejs.biome\"\n  },\n  \"[css]\": {\n    \"editor.defaultFormatter\": \"biomejs.biome\"\n  },\n  \"editor.codeActionsOnSave\": {\n    \"source.organizeImports.biome\": \"explicit\"\n  }");
+    }
+    __append("\n}\n");
+    return __output;
+}
+function __render_f12f82f3_4368(context) {
+    const { packageManager, projectName, bundler, typescript, tailwind, blank, js, jsx, fileRouter, codeRouter, routerOnly, includeExamples, addOnEnabled, addOnOption, addOns, integrations, routes, getPackageManagerAddScript, getPackageManagerRunScript, getPackageManagerExecuteScript, relativePath, integrationImportContent, integrationImportCode, renderTemplate, ignoreFile, } = context;
+    let __output = '';
+    const __append = (value) => {
+        if (value !== undefined && value !== null) {
+            __output += String(value);
+        }
+    };
+    if (blank) {
+        __append("\nimport { createFileRoute } from '@tanstack/react-router'\n\nexport const Route = createFileRoute('/')({ component: Home })\n\nfunction Home() {\n  return (\n    <main>\n      <h1>Welcome to TanStack Start</h1>\n      <p>\n        Edit <code>src/routes/index.tsx</code> to get started.\n      </p>\n    </main>\n  )\n}\n");
+    }
+    else if (!includeExamples) {
+        __append("\nimport { createFileRoute } from \"@tanstack/react-router\";\n\nexport const Route = createFileRoute(\"/\")({ component: Home });\n\nfunction Home() {\n  return (\n    <div className=\"p-8\">\n      <h1 className=\"text-4xl font-bold\">Welcome to TanStack Start</h1>\n      <p className=\"mt-4 text-lg\">\n        Edit <code>src/routes/index.tsx</code> to get started.\n      </p>\n    </div>\n  );\n}\n");
+    }
+    else {
+        __append("\nimport { createFileRoute } from \"@tanstack/react-router\";\n\nexport const Route = createFileRoute(\"/\")({ component: App });\n\nfunction App() {\n  return (\n    <main className=\"page-wrap px-4 pt-14 pb-8\">\n      <section className=\"island-shell rise-in relative overflow-hidden rounded-[2rem] px-6 py-10 sm:px-10 sm:py-14\">\n        <div className=\"pointer-events-none absolute -top-24 -left-20 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(79,184,178,0.32),transparent_66%)]\" />\n        <div className=\"pointer-events-none absolute -right-20 -bottom-20 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(47,106,74,0.18),transparent_66%)]\" />\n        <p className=\"island-kicker mb-3\">TanStack Start Base Template</p>\n        <h1 className=\"display-title mb-5 max-w-3xl text-4xl leading-[1.02] font-bold tracking-tight text-[var(--sea-ink)] sm:text-6xl\">\n          Start simple, ship quickly.\n        </h1>\n        <p className=\"mb-8 max-w-2xl text-base text-[var(--sea-ink-soft)] sm:text-lg\">\n          This base starter intentionally keeps things light: two routes, clean structure,\n          and the essentials you need to build from scratch.\n        </p>\n        <div className=\"flex flex-wrap gap-3\">\n          <a\n            href=\"/about\"\n            className=\"rounded-full border border-[rgba(50,143,151,0.3)] bg-[rgba(79,184,178,0.14)] px-5 py-2.5 text-sm font-semibold text-[var(--lagoon-deep)] no-underline transition hover:-translate-y-0.5 hover:bg-[rgba(79,184,178,0.24)]\"\n          >\n            About This Starter\n          </a>\n          <a\n            href=\"https://tanstack.com/router\"\n            target=\"_blank\"\n            rel=\"noopener noreferrer\"\n            className=\"rounded-full border border-[rgba(23,58,64,0.2)] bg-white/50 px-5 py-2.5 text-sm font-semibold text-[var(--sea-ink)] no-underline transition hover:-translate-y-0.5 hover:border-[rgba(23,58,64,0.35)]\"\n          >\n            Router Guide\n          </a>\n        </div>\n      </section>\n\n      <section className=\"mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4\">\n          {[\n            ['Type-Safe Routing', 'Routes and links stay in sync across every page.'],\n            ['Server Functions', 'Call server code from your UI without creating API boilerplate.'],\n            ['Streaming by Default', 'Ship progressively rendered responses for faster experiences.'],\n            ['Tailwind Native', 'Design quickly with utility-first styling and reusable tokens.'],\n          ].map(([title, desc], index) => (\n            <article\n              key={title}\n              className=\"island-shell feature-card rise-in rounded-2xl p-5\"\n              style={{ animationDelay: `${index * 90 + 80}ms` }}\n            >\n              <h2 className=\"mb-2 text-base font-semibold text-[var(--sea-ink)]\">{title}</h2>\n              <p className=\"m-0 text-sm text-[var(--sea-ink-soft)]\">{desc}</p>\n            </article>\n          ))}\n      </section>\n\n      <section className=\"island-shell mt-8 rounded-2xl p-6\">\n        <p className=\"island-kicker mb-2\">Quick Start</p>\n        <ul className=\"m-0 list-disc space-y-2 pl-5 text-sm text-[var(--sea-ink-soft)]\">\n          <li>\n            Edit <code>src/routes/index.tsx</code> to customize the home page.\n          </li>\n          <li>\n            Update <code>src/components/Header.tsx</code> and <code>src/components/Footer.tsx</code>{' '}\n            for brand links.\n          </li>\n          <li>\n            Add routes in <code>src/routes</code> and tweak visual tokens in <code>src/styles.css</code>.\n          </li>\n        </ul>\n      </section>\n    </main>\n  );\n}\n");
+    }
+    __append("\n");
+    return __output;
+}
+const templateRenderers = {
+    "0ecaa3ca:1099": __render_0ecaa3ca_1099,
+    "11af5f7e:1729": __render_11af5f7e_1729,
+    "12c0ab3e:547": __render_12c0ab3e_547,
+    "241a3d6e:6634": __render_241a3d6e_6634,
+    "2cc85a1c:5032": __render_2cc85a1c_5032,
+    "5c627906:684": __render_5c627906_684,
+    "75b6f029:10840": __render_75b6f029_10840,
+    "7cff1616:1120": __render_7cff1616_1120,
+    "87a7d88e:1010": __render_87a7d88e_1010,
+    "a71016e6:2355": __render_a71016e6_2355,
+    "b1a58b51:856": __render_b1a58b51_856,
+    "b1dc61cc:3632": __render_b1dc61cc_3632,
+    "c6b2fd71:366": __render_c6b2fd71_366,
+    "c7893d0e:9331": __render_c7893d0e_9331,
+    "d769803b:2058": __render_d769803b_2058,
+    "de796a29:811": __render_de796a29_811,
+    "f12f82f3:4368": __render_f12f82f3_4368,
+};
+export function hasManifestTemplate(template) {
+    return getManifestTemplateKey(template) in templateRenderers;
+}
+export function renderManifestTemplate(template, context) {
+    const key = getManifestTemplateKey(template);
+    const renderer = templateRenderers[key];
+    if (!renderer) {
+        throw new Error(`Template ${key} was not precompiled into the manifest`);
+    }
+    return renderer(context) ?? '';
+}
+export const framework = {
+    "id": "react",
+    "base": {
+        "README.md.ejs": "<% if (blank) { -%>\n# <%= projectName %>\n\nA minimal TanStack Start app with one route and <%= tailwind ? 'Tailwind CSS' : 'plain CSS' %>.\n\n```bash\n<%= packageManager %> install\n<%= getPackageManagerRunScript('dev') %>\n```\n\nEdit `src/routes/index.tsx` to get started. Add route files under\n`src/routes`; TanStack Router updates `src/routeTree.gen.ts` for you.\n\nBuild the production app with:\n\n```bash\n<%= getPackageManagerRunScript('build') %>\n```\n<% for(const addon of addOns.filter(addon => addon.readme)) { %>\n<%- addon.readmeIsEjs ? renderTemplate(addon.readme) : addon.readme %>\n<% } %>\n<% } else { -%>\nWelcome to your new TanStack Start app!\n\n# Getting Started\n\nTo run this application:\n\n```bash\n<%= packageManager %> install\n<%= getPackageManagerRunScript('dev') %>\n```\n\n# Building For Production\n\nTo build this application for production:\n\n```bash\n<%= getPackageManagerRunScript('build') %>\n```\n\n## Styling\n\nThis project uses [Tailwind CSS](https://tailwindcss.com/) for styling.\n\n### Removing Tailwind CSS\n\nIf you prefer not to use Tailwind CSS:\n\n1. Remove the demo pages in `src/routes/demo/`\n2. Replace the Tailwind import in `src/styles.css` with your own styles\n3. Remove `<%= bundler === 'vite' ? 'tailwindcss()' : 'pluginTailwindcss()' %>` from the plugins array in `<%= bundler %>.config.ts`\n4. Remove `<%= bundler === 'vite' ? '@tailwindcss/vite' : '@rsbuild/plugin-tailwindcss' %>` and `tailwindcss` from `package.json`\n<% if (addOnEnabled.biome || addOnEnabled.eslint) { %>\n## Linting & Formatting\n<% if (addOnEnabled.biome) { %>\nThis project uses [Biome](https://biomejs.dev/) for linting and formatting. The following scripts are available:\n<% } %>\n<% if (addOnEnabled.eslint) { %>\nThis project uses [eslint](https://eslint.org/) and [prettier](https://prettier.io/) for linting and formatting. Eslint is configured using [tanstack/eslint-config](https://tanstack.com/config/latest/docs/eslint). The following scripts are available:\n<% } %>\n```bash\n<%= getPackageManagerRunScript('lint') %>\n<%= getPackageManagerRunScript('format') %>\n<%= getPackageManagerRunScript('check') %>\n```\n<% } %>\n<% for(const addon of addOns.filter(addon => addon.readme)) { %>\n<%- addon.readmeIsEjs ? renderTemplate(addon.readme) : addon.readme %>\n<% } %>\n\n## Routing\n\nThis project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.\n\n### Adding A Route\n\nTo add a new route to your application just add a new file in the `./src/routes` directory.\n\nTanStack will automatically generate the content of the route file for you.\n\nNow that you have two routes you can use a `Link` component to navigate between them.\n\n### Adding Links\n\nTo use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.\n\n```tsx\nimport { Link } from \"@tanstack/react-router\";\n```\n\nThen anywhere in your JSX you can use it like so:\n\n```tsx\n<Link to=\"/about\">About</Link>\n```\n\nThis will create a link that will navigate to the `/about` route.\n\nMore information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).\n\n### Using A Layout\n\nIn the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.\n\nHere is an example layout that includes a header:\n\n```tsx\nimport { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'\n\nexport const Route = createRootRoute({\n  head: () => ({\n    meta: [\n      { charSet: 'utf-8' },\n      { name: 'viewport', content: 'width=device-width, initial-scale=1' },\n      { title: 'My App' },\n    ],\n  }),\n  shellComponent: ({ children }) => (\n    <html lang=\"en\">\n      <head>\n        <HeadContent />\n      </head>\n      <body>\n        <header>\n          <nav>\n            <Link to=\"/\">Home</Link>\n            <Link to=\"/about\">About</Link>\n          </nav>\n        </header>\n        {children}\n        <Scripts />\n      </body>\n    </html>\n  ),\n})\n```\n\nMore information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).\n\n## Server Functions\n\nTanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.\n\n```tsx\nimport { createServerFn } from '@tanstack/react-start'\n\nconst getServerTime = createServerFn({\n  method: 'GET',\n}).handler(async () => {\n  return new Date().toISOString()\n})\n\n// Use in a component\nfunction MyComponent() {\n  const [time, setTime] = useState('')\n  \n  useEffect(() => {\n    getServerTime().then(setTime)\n  }, [])\n  \n  return <div>Server time: {time}</div>\n}\n```\n\n## API Routes\n\nYou can create API routes by using the `server` property in your route definitions:\n\n```tsx\nimport { createFileRoute } from '@tanstack/react-router'\nimport { json } from '@tanstack/react-start'\n\nexport const Route = createFileRoute('/api/hello')({\n  server: {\n    handlers: {\n      GET: () => json({ message: 'Hello, World!' }),\n    },\n  },\n})\n```\n\n## Data Fetching\n\nThere are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.\n\nFor example:\n\n```tsx\nimport { createFileRoute } from '@tanstack/react-router'\n\nexport const Route = createFileRoute('/people')({\n  loader: async () => {\n    const response = await fetch('https://swapi.dev/api/people')\n    return response.json()\n  },\n  component: PeopleComponent,\n})\n\nfunction PeopleComponent() {\n  const data = Route.useLoaderData()\n  return (\n    <ul>\n      {data.results.map((person) => (\n        <li key={person.name}>{person.name}</li>\n      ))}\n    </ul>\n  )\n}\n```\n\nLoaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).\n\n<% if (includeExamples) { %>\n# Demo files\n\nFiles prefixed with `demo` can be safely deleted. They are there to provide a starting point for you to play around with the features you've installed.\n<% } %>\n\n# Learn More\n\nYou can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).\n\nFor TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).\n<% } -%>\n",
+        "_dot_gitignore": "node_modules\n.DS_Store\ndist\ndist-ssr\n*.local\n.env\n.nitro\n.tanstack\n.wrangler\n.output\n.vinxi\n__unconfig*\ntodos.json\n",
+        "_dot_vscode/settings.json.ejs": "{\n  \"files.watcherExclude\": {\n    \"**/routeTree.gen.ts\": true\n  },\n  \"search.exclude\": {\n    \"**/routeTree.gen.ts\": true\n  },\n  \"files.readonlyInclude\": {\n    \"**/routeTree.gen.ts\": true\n  }<% if (addOnEnabled.biome) { %>,\n  \"[javascript]\": {\n    \"editor.defaultFormatter\": \"biomejs.biome\"\n  },\n  \"[javascriptreact]\": {\n    \"editor.defaultFormatter\": \"biomejs.biome\"\n  },\n  \"[typescript]\": {\n    \"editor.defaultFormatter\": \"biomejs.biome\"\n  },\n  \"[typescriptreact]\": {\n    \"editor.defaultFormatter\": \"biomejs.biome\"\n  },\n  \"[json]\": {\n    \"editor.defaultFormatter\": \"biomejs.biome\"\n  },\n  \"[jsonc]\": {\n    \"editor.defaultFormatter\": \"biomejs.biome\"\n  },\n  \"[css]\": {\n    \"editor.defaultFormatter\": \"biomejs.biome\"\n  },\n  \"editor.codeActionsOnSave\": {\n    \"source.organizeImports.biome\": \"explicit\"\n  }<% } %>\n}\n",
+        "index.html.ejs": "<% if (!routerOnly || bundler !== 'vite') { ignoreFile() } %>\n<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title><%= projectName %></title>\n  </head>\n  <body>\n    <div id=\"app\"></div>\n    <script type=\"module\" src=\"/src/main.tsx\"></script>\n  </body>\n</html>\n",
+        "package.json": "{\n  \"name\": \"\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"imports\": {\n    \"#/*\": \"./src/*\"\n  },\n  \"scripts\": {},\n  \"dependencies\": {\n    \"@tanstack/react-router\": \"latest\",\n    \"@tanstack/react-start\": \"latest\",\n    \"react\": \"^19.2.0\",\n    \"react-dom\": \"^19.2.0\"\n  },\n  \"devDependencies\": {}\n}\n",
+        "pnpm-workspace.yaml.ejs": "<% if (packageManager !== 'pnpm') { ignoreFile(); return; } -%>\nallowBuilds:\n  esbuild: true\n  lightningcss: true\n<% if (addOnEnabled.sentry) { -%>\n  '@sentry/cli': true\n<% } -%>\n<% if (addOnEnabled.cloudflare || addOnEnabled.netlify) { -%>\n  sharp: true\n<% } -%>\n<% if (addOnEnabled.cloudflare) { -%>\n  workerd: true\n<% } -%>\n<% if (addOnEnabled.prisma) { -%>\n  '@prisma/engines': true\n  prisma: true\n<% } -%>\n<% if (addOnEnabled.drizzle || (addOnEnabled.prisma && addOnOption.prisma.database === 'sqlite')) { -%>\n  better-sqlite3: true\n<% } -%>\n",
+        "rsbuild.config.ts.ejs": "<% if (bundler !== 'rsbuild') { ignoreFile() } -%>\nimport { defineConfig } from '@rsbuild/core'\nimport { pluginReact } from '@rsbuild/plugin-react'\n<% if (tailwind) { -%>\nimport { pluginTailwindcss } from '@rsbuild/plugin-tailwindcss'\n<% } -%>\n<% if (routerOnly) { -%>\nimport { tanstackRouter } from '@tanstack/router-plugin/rspack'\n<% } else { -%>\nimport { tanstackStart } from '@tanstack/react-start/plugin/rsbuild'\n<% } -%>\n\nexport default defineConfig({\n  server: {\n    port: 3000,\n  },\n  <% if (routerOnly) { -%>\n  source: {\n    entry: {\n      index: './src/main.tsx',\n    },\n  },\n  html: {\n    mountId: 'app',\n    title: '<%= projectName %>',\n  },\n  <% } -%>\n  plugins: [\n    pluginReact(),\n    <% if (tailwind) { %>pluginTailwindcss(),<% } %>\n    <% if (!routerOnly) { %>tanstackStart(),<% } %>\n  ],\n  <% if (routerOnly) { -%>\n  tools: {\n    rspack: {\n      plugins: [\n        tanstackRouter({\n          target: 'react',\n          autoCodeSplitting: true,\n        }),\n      ],\n    },\n  },\n  <% } -%>\n})\n",
+        "src/components/Footer.tsx.ejs": "<% if (!includeExamples) { ignoreFile(); return; } %>\nexport default function Footer() {\n  const year = new Date().getFullYear()\n\n  return (\n    <footer className=\"mt-20 border-t border-[var(--line)] px-4 pt-10 pb-14 text-[var(--sea-ink-soft)]\">\n      <div className=\"page-wrap flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left\">\n        <p className=\"m-0 text-sm\">&copy; {year} Your name here. All rights reserved.</p>\n        <p className=\"island-kicker m-0\">Built with TanStack Start</p>\n      </div>\n      <div className=\"mt-4 flex justify-center gap-4\">\n        <a\n          href=\"https://x.com/tan_stack\"\n          target=\"_blank\"\n          rel=\"noreferrer\"\n          className=\"rounded-xl p-2 text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]\"\n        >\n          <span className=\"sr-only\">Follow TanStack on X</span>\n          <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\" width=\"32\" height=\"32\">\n            <path\n              fill=\"currentColor\"\n              d=\"M12.6 1h2.2L10 6.48 15.64 15h-4.41L7.78 9.82 3.23 15H1l5.14-5.84L.72 1h4.52l3.12 4.73L12.6 1zm-.77 12.67h1.22L4.57 2.26H3.26l8.57 11.41z\"\n            />\n          </svg>\n        </a>\n        <a\n          href=\"https://github.com/TanStack\"\n          target=\"_blank\"\n          rel=\"noreferrer\"\n          className=\"rounded-xl p-2 text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]\"\n        >\n          <span className=\"sr-only\">Go to TanStack GitHub</span>\n          <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\" width=\"32\" height=\"32\">\n            <path\n              fill=\"currentColor\"\n              d=\"M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z\"\n            />\n          </svg>\n        </a>\n      </div>\n    </footer>\n  )\n}\n",
+        "src/components/Header.tsx.ejs": "<% if (!includeExamples) { ignoreFile(); return; } %>\nimport { Link } from '@tanstack/react-router'\n<% for (const integration of integrations.filter((i) => i.type === 'header-user')) { %>import <%= integration.jsName %> from '<%= relativePath(integration.path) %>'\n<% } %>import ThemeToggle from './ThemeToggle'\n\n<%\nconst demoRoutes = [];\nfor (const addOn of addOns) {\n  for (const route of (addOn?.routes || []).filter((r) => r.url && r.name)) {\n    demoRoutes.push({ url: route.url, name: route.name });\n    for (const child of route.children || []) {\n      if (child?.url && child?.name) {\n        demoRoutes.push({ url: child.url, name: child.name });\n      }\n    }\n  }\n}\nconst userHeaders = integrations.filter((i) => i.type === 'header-user');\n%>\n\nexport default function Header() {\n  return (\n    <header className=\"sticky top-0 z-50 border-b border-[var(--line)] bg-[var(--header-bg)] px-4 backdrop-blur-lg\">\n      <nav className=\"page-wrap flex flex-wrap items-center gap-x-3 gap-y-2 py-3 sm:py-4\">\n        <h2 className=\"m-0 flex-shrink-0 text-base font-semibold tracking-tight\">\n          <Link\n            to=\"/\"\n            className=\"inline-flex items-center gap-2 rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-sm text-[var(--sea-ink)] no-underline shadow-[0_8px_24px_rgba(30,90,72,0.08)] sm:px-4 sm:py-2\"\n          >\n            <span className=\"h-2 w-2 rounded-full bg-[linear-gradient(90deg,#56c6be,#7ed3bf)]\" />\n            TanStack Start\n          </Link>\n        </h2>\n\n        <div className=\"order-3 flex w-full flex-wrap items-center gap-x-4 gap-y-1 pb-1 text-sm font-semibold sm:order-none sm:w-auto sm:flex-nowrap sm:pb-0\">\n          <Link to=\"/\" className=\"nav-link\" activeProps={{ className: 'nav-link is-active' }}>\n            Home\n          </Link>\n          <Link\n            to=\"/about\"\n            className=\"nav-link\"\n            activeProps={{ className: 'nav-link is-active' }}\n          >\n            About\n          </Link>\n          <a\n            href=\"https://tanstack.com/start/latest/docs/framework/react/overview\"\n            className=\"nav-link\"\n            target=\"_blank\"\n            rel=\"noreferrer\"\n          >\n            Docs\n          </a>\n          <% if (demoRoutes.length > 0) { %><details className=\"relative w-full sm:w-auto\">\n            <summary className=\"nav-link list-none cursor-pointer\">Demos</summary>\n            <div className=\"mt-2 min-w-56 rounded-xl border border-[var(--line)] bg-[var(--header-bg)] p-2 shadow-lg sm:absolute sm:right-0\">\n              <% for (const route of demoRoutes) { %><a\n                href=\"<%= route.url %>\"\n                className=\"block rounded-lg px-3 py-2 text-sm text-[var(--sea-ink-soft)] no-underline transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)]\"\n              >\n                <%= route.name %>\n              </a>\n              <% } %>\n            </div>\n          </details><% } %>\n        </div>\n\n        <div className=\"ml-auto flex items-center gap-1.5 sm:gap-2\">\n          <a\n            href=\"https://x.com/tan_stack\"\n            target=\"_blank\"\n            rel=\"noreferrer\"\n            className=\"hidden rounded-xl p-2 text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)] sm:block\"\n          >\n            <span className=\"sr-only\">Follow TanStack on X</span>\n            <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\" width=\"24\" height=\"24\">\n              <path\n                fill=\"currentColor\"\n                d=\"M12.6 1h2.2L10 6.48 15.64 15h-4.41L7.78 9.82 3.23 15H1l5.14-5.84L.72 1h4.52l3.12 4.73L12.6 1zm-.77 12.67h1.22L4.57 2.26H3.26l8.57 11.41z\"\n              />\n            </svg>\n          </a>\n          <a\n            href=\"https://github.com/TanStack\"\n            target=\"_blank\"\n            rel=\"noreferrer\"\n            className=\"hidden rounded-xl p-2 text-[var(--sea-ink-soft)] transition hover:bg-[var(--link-bg-hover)] hover:text-[var(--sea-ink)] sm:block\"\n          >\n            <span className=\"sr-only\">Go to TanStack GitHub</span>\n            <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\" width=\"24\" height=\"24\">\n              <path\n                fill=\"currentColor\"\n                d=\"M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z\"\n              />\n            </svg>\n          </a>\n          <% for (const integration of userHeaders) { %><<%= integration.jsName %> />\n          <% } %>\n          <ThemeToggle />\n        </div>\n      </nav>\n    </header>\n  )\n}\n",
+        "src/components/ThemeToggle.tsx.ejs": "<% if (!includeExamples) { ignoreFile(); return; } %>\n<% if (addOnEnabled.themer) { %>\nimport { useEffect, useState } from 'react'\nimport { useTheme } from '@lonik/themer'\n\nexport default function ThemeToggle() {\n  const { theme, setTheme } = useTheme()\n  const [mounted, setMounted] = useState(false)\n  useEffect(() => setMounted(true), [])\n  const mode = mounted ? theme : undefined\n  let nextMode: 'light' | 'dark' | 'system' = 'light'\n  if (mode === 'light') {\n    nextMode = 'dark'\n  }\n  if (mode === 'dark') {\n    nextMode = 'system'\n  }\n  let modeLabel = 'Theme'\n  if (mode === 'system') {\n    modeLabel = 'Auto'\n  }\n  if (mode === 'dark') {\n    modeLabel = 'Dark'\n  }\n  if (mode === 'light') {\n    modeLabel = 'Light'\n  }\n  const label = mode ? `Theme mode: ${mode}. Click to switch mode.` : 'Switch theme'\n  return (\n    <button\n      type=\"button\"\n      onClick={() => setTheme(nextMode)}\n      aria-label={label}\n      title={label}\n      className=\"rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--sea-ink)] shadow-[0_8px_22px_rgba(30,90,72,0.08)] transition hover:-translate-y-0.5\"\n    >\n      {modeLabel}\n    </button>\n  )\n}\n<% } else { %>\nimport { useEffect, useState } from 'react'\n\ntype ThemeMode = 'light' | 'dark' | 'auto'\n\nfunction getInitialMode(): ThemeMode {\n  if (typeof window === 'undefined') {\n    return 'auto'\n  }\n\n  const stored = window.localStorage.getItem('theme')\n  if (stored === 'light' || stored === 'dark' || stored === 'auto') {\n    return stored\n  }\n\n  return 'auto'\n}\n\nfunction applyThemeMode(mode: ThemeMode) {\n  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches\n  let resolved = prefersDark ? 'dark' : 'light'\n  if (mode !== 'auto') {\n    resolved = mode\n  }\n\n  document.documentElement.classList.remove('light', 'dark')\n  document.documentElement.classList.add(resolved)\n\n  if (mode === 'auto') {\n    document.documentElement.removeAttribute('data-theme')\n  } else {\n    document.documentElement.setAttribute('data-theme', mode)\n  }\n\n  document.documentElement.style.colorScheme = resolved\n}\n\nexport default function ThemeToggle() {\n  const [mode, setMode] = useState<ThemeMode>('auto')\n\n  useEffect(() => {\n    const initialMode = getInitialMode()\n    setMode(initialMode)\n    applyThemeMode(initialMode)\n  }, [])\n\n  useEffect(() => {\n    if (mode !== 'auto') {\n      return\n    }\n\n    const media = window.matchMedia('(prefers-color-scheme: dark)')\n    const onChange = () => applyThemeMode('auto')\n\n    media.addEventListener('change', onChange)\n    return () => {\n      media.removeEventListener('change', onChange)\n    }\n  }, [mode])\n\n  function toggleMode() {\n    let nextMode: ThemeMode = 'light'\n    if (mode === 'light') {\n      nextMode = 'dark'\n    }\n    if (mode === 'dark') {\n      nextMode = 'auto'\n    }\n    setMode(nextMode)\n    applyThemeMode(nextMode)\n    window.localStorage.setItem('theme', nextMode)\n  }\n\n  let modeLabel = 'Light'\n  if (mode === 'auto') {\n    modeLabel = 'Auto'\n  }\n  if (mode === 'dark') {\n    modeLabel = 'Dark'\n  }\n\n  const label =\n    mode === 'auto'\n      ? 'Theme mode: auto (system). Click to switch to light mode.'\n      : `Theme mode: ${mode}. Click to switch mode.`\n\n  return (\n    <button\n      type=\"button\"\n      onClick={toggleMode}\n      aria-label={label}\n      title={label}\n      className=\"rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--sea-ink)] shadow-[0_8px_22px_rgba(30,90,72,0.08)] transition hover:-translate-y-0.5\"\n    >\n      {modeLabel}\n    </button>\n  )\n}\n\n<% } %>\n",
+        "src/main.tsx.ejs": "<% if (!routerOnly) { ignoreFile() } %>\nimport ReactDOM from 'react-dom/client'\nimport { RouterProvider } from '@tanstack/react-router'\nimport { getRouter } from './router'\n<% if (addOnEnabled.paraglide) { %>import { getLocale } from '#/paraglide/runtime'\n<% } %>\nconst router = getRouter()\n<% if (addOnEnabled.paraglide) { %>\nfunction updateDocumentLanguage() {\n  document.documentElement.lang = getLocale()\n}\n\nupdateDocumentLanguage()\nrouter.subscribe('onResolved', updateDocumentLanguage)\n<% } %>\n\nconst rootElement = document.getElementById('app')!\n\nif (!rootElement.innerHTML) {\n  const root = ReactDOM.createRoot(rootElement)\n  root.render(<RouterProvider router={router} />)\n}\n",
+        "src/router.tsx.ejs": "import { createRouter as createTanStackRouter } from '@tanstack/react-router'\nimport { routeTree } from './routeTree.gen'\n<% if (addOnEnabled.paraglide) { %>import { deLocalizeUrl, localizeUrl } from './paraglide/runtime'\n<% } %><% if (addOnEnabled['tanstack-query']) { %><% if (addOnEnabled.tRPC || routerOnly) { %>\nimport type { ReactNode } from 'react'<% } %>\n<% if (routerOnly) { %>\nimport { QueryClientProvider } from '@tanstack/react-query'\n<% } else { %>\nimport { setupRouterSsrQueryIntegration } from \"@tanstack/react-router-ssr-query\";\n<% } %>\nimport <% if (addOnEnabled.tRPC) { %>TanstackQueryProvider, <% } %>{ getContext } from './integrations/tanstack-query/root-provider'\n<% } %>\n\nexport function getRouter() {\n  <% if (addOnEnabled['tanstack-query']) { %>\n  const context = getContext();\n  <% } %>\n  \n  const router = createTanStackRouter({\n    routeTree,<% if (addOnEnabled['tanstack-query']) { %>\n    context,<% } else if (addOnEnabled['apollo-client']) { %>\n    context: {} as any,\n<% } %>\n    scrollRestoration: true,\n    defaultPreload: 'intent',\n    defaultPreloadStaleTime: 0,\n    <% if (addOnEnabled.paraglide) { %>rewrite: {\n      input: ({ url }) => deLocalizeUrl(url),\n      output: ({ url }) => localizeUrl(url),\n    },\n    <% } %>    <% if (addOnEnabled['tanstack-query'] && (addOnEnabled.tRPC || routerOnly)) { %>\n    Wrap: (props: { children: ReactNode }) => {\n      return (\n        <% if (routerOnly) { %><QueryClientProvider client={context.queryClient}><% } %>\n        <% if (addOnEnabled.tRPC) { %><TanstackQueryProvider context={context}><% } %>\n            {props.children}\n        <% if (addOnEnabled.tRPC) { %></TanstackQueryProvider><% } %>\n        <% if (routerOnly) { %></QueryClientProvider><% } %>\n        );\n      },\n    <% } %>\n  })\n\n<% if (addOnEnabled['tanstack-query'] && !routerOnly) { %>\n  setupRouterSsrQueryIntegration({ router, queryClient: context.queryClient })\n<% } %>\n\n  return router\n}\n\ndeclare module '@tanstack/react-router' {\n  interface Register {\n    router: ReturnType<typeof getRouter>\n  }\n}\n",
+        "src/routes/__root.tsx.ejs": "<% const themeInitScript = \"(function(){try{var stored=null;try{stored=window.localStorage.getItem('theme')}catch(e){}var mode=(stored==='light'||stored==='dark'||stored==='auto')?stored:'auto';var prefersDark=window.matchMedia('(prefers-color-scheme: dark)').matches;var resolved=mode==='auto'?(prefersDark?'dark':'light'):mode;var root=document.documentElement;root.classList.remove('light','dark');root.classList.add(resolved);if(mode==='auto'){root.removeAttribute('data-theme')}else{root.setAttribute('data-theme',mode)}root.style.colorScheme=resolved;}catch(e){}})();\"; const showDevtools = !blank || integrations.some((integration) => integration.type === 'devtools') -%>\n<% if (routerOnly) { %>\nimport { Outlet, createRootRoute } from '@tanstack/react-router'\n<% if (showDevtools) { %>\nimport { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'\nimport { TanStackDevtools } from '@tanstack/react-devtools'\n<% } %>\n\nimport '../styles.css'\n\nexport const Route = createRootRoute({\n  component: RootComponent,\n})\n\nfunction RootComponent() {\n  return (\n    <>\n      <Outlet />\n      <% if (showDevtools) { %><TanStackDevtools\n        config={{\n          position: 'bottom-right',\n        }}\n        plugins={[\n          {\n            name: 'TanStack Router',\n            render: <TanStackRouterDevtoolsPanel />,\n          },\n        ]}\n      /><% } %>\n    </>\n  )\n}\n<% } else if (!includeExamples || blank) { %>\n<% let hasContext = addOnEnabled[\"apollo-client\"] || addOnEnabled[\"tanstack-query\"]; %>\nimport {\n  HeadContent, Scripts, <% if (addOnEnabled.themer) { %>ScriptOnce, <% } %><% if (hasContext) { %>createRootRouteWithContext<% } else { %>createRootRoute<% } %> } from '@tanstack/react-router'\n<% if (showDevtools) { %>import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';\nimport { TanStackDevtools } from '@tanstack/react-devtools'\n<% } %>\n<% for(const integration of integrations.filter(i => i.type === 'layout' || i.type === 'provider' || i.type === 'devtools')) { %>\nimport <%= integration.jsName %> from '<%= relativePath(integration.path, true) %>'\n<% } %><% if (addOnEnabled.paraglide) { %>\nimport { getLocale } from '#/paraglide/runtime'\n<% } %>\nimport appCss from '../styles.css?url'\n<% if (addOnEnabled.themer) { %>\nconst THEME_INIT_SCRIPT = <%- JSON.stringify(themeInitScript) %>\n<% } %>\n<% if (addOnEnabled[\"apollo-client\"]) { %>\nimport type { ApolloClientIntegration } from \"@apollo/client-integration-tanstack-start\";\n<% } %>\n<% if (addOnEnabled[\"tanstack-query\"]) { %>\nimport type { QueryClient } from '@tanstack/react-query'\n<% if (addOnEnabled.tRPC) { %>\nimport type { TRPCRouter } from '#/integrations/trpc/router'\nimport type { TRPCOptionsProxy } from '@trpc/tanstack-react-query'\n<% } %>\n<% } %>\n<% if (hasContext) { %>\ninterface MyRouterContext <% if (addOnEnabled[\"apollo-client\"]) {%> extends ApolloClientIntegration.RouterContext <%} %>{\n<% if (addOnEnabled[\"tanstack-query\"]) { %>\n  queryClient: QueryClient\n  <% if (addOnEnabled.tRPC) { %>\n  trpc: TRPCOptionsProxy<TRPCRouter>\n  <% } %>\n<% } %>\n}<% } %>\n\nexport const Route = <% if (hasContext) { %>createRootRouteWithContext<MyRouterContext>()<% } else { %>createRootRoute<% } %>({\n<% if (addOnEnabled.paraglide) { %>\n  beforeLoad: async () => {\n    // Other redirect strategies are possible; see\n    // https://github.com/TanStack/router/tree/main/examples/react/i18n-paraglide#offline-redirect\n    if (typeof document !== 'undefined') {\n      document.documentElement.setAttribute('lang', getLocale())\n    }\n  },\n<% } %>\n  head: () => ({\n    meta: [\n      {\n        charSet: 'utf-8',\n      },\n      {\n        name: 'viewport',\n        content: 'width=device-width, initial-scale=1',\n      },\n      {\n        title: 'TanStack Start Starter',\n      },\n    ],\n    links: [\n      { rel: 'icon', href: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E' },\n      {\n        rel: 'stylesheet',\n        href: appCss,\n      },\n    ],\n  }),\n  shellComponent: RootDocument\n})\n\nfunction RootDocument({ children }: { children: React.ReactNode }) {\n  return (\n      <% if (addOnEnabled.paraglide) { %><html lang={getLocale()}<% if (addOnEnabled.themer) { %> suppressHydrationWarning<% } %>><% } else { %><html lang=\"en\"<% if (addOnEnabled.themer) { %> suppressHydrationWarning<% } %>><% } %>\n      <head>\n        <% if (addOnEnabled.themer) { %><ScriptOnce>{THEME_INIT_SCRIPT}</ScriptOnce><% } %>\n        <HeadContent />\n      </head>\n      <body>\n        <% for(const integration of integrations.filter(i => i.type === 'provider')) { %><<%= integration.jsName %>>\n        <% } %>{children}\n          <% if (showDevtools) { %><TanStackDevtools\n            config={{\n              position: 'bottom-right',\n            }}\n            plugins={[\n              {\n                name: 'Tanstack Router',\n                render: <TanStackRouterDevtoolsPanel />,\n              },\n              <% for(const integration of integrations.filter(i => i.type === 'devtools')) { %><%= integration.jsName %>,<% } %>\n            ]}\n          /><% } %>\n          <% for(const integration of integrations.filter(i => i.type === 'layout')) { %><<%= integration.jsName %> />\n          <% } %><% for(const integration of integrations.filter(i => i.type === 'provider').reverse()) { %></<%= integration.jsName %>>\n        <% } %><Scripts />\n      </body>\n    </html>\n  )\n}\n<% } else { %>\n<% let hasContext = addOnEnabled[\"apollo-client\"] || addOnEnabled[\"tanstack-query\"]; %>\nimport {\n  HeadContent, Scripts, ScriptOnce, <% if (hasContext) { %>createRootRouteWithContext<% } else { %>createRootRoute<% } %> } from '@tanstack/react-router'\nimport { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';\nimport { TanStackDevtools } from '@tanstack/react-devtools'\nimport Footer from '../components/Footer'\nimport Header from '../components/Header'\n<% for(const integration of integrations.filter(i => i.type === 'layout' || i.type === 'provider' || i.type === 'devtools')) { %>\nimport <%= integration.jsName %> from '<%= relativePath(integration.path, true) %>'\n<% } %><% if (addOnEnabled.paraglide) { %>\nimport { getLocale } from '#/paraglide/runtime'\n<% } %>\nimport appCss from '../styles.css?url'\n<% if (addOnEnabled[\"apollo-client\"]) { %>\nimport type { ApolloClientIntegration } from \"@apollo/client-integration-tanstack-start\";\n<% } %>\n<% if (addOnEnabled[\"tanstack-query\"]) { %>\nimport type { QueryClient } from '@tanstack/react-query'\n<% if (addOnEnabled.tRPC) { %>\nimport type { TRPCRouter } from '#/integrations/trpc/router'\nimport type { TRPCOptionsProxy } from '@trpc/tanstack-react-query'\n<% } %>\n<% } %>\n<% if (hasContext) { %>\ninterface MyRouterContext <% if (addOnEnabled[\"apollo-client\"]) {%> extends ApolloClientIntegration.RouterContext <%} %>{\n<% if (addOnEnabled[\"tanstack-query\"]) { %>\n  queryClient: QueryClient\n  <% if (addOnEnabled.tRPC) { %>\n  trpc: TRPCOptionsProxy<TRPCRouter>\n  <% } %>\n<% } %>\n}<% } %>\n\nconst THEME_INIT_SCRIPT = <%- JSON.stringify(themeInitScript) %>\n\nexport const Route = <% if (hasContext) { %>createRootRouteWithContext<MyRouterContext>()<% } else { %>createRootRoute<% } %>({\n<% if (addOnEnabled.paraglide) { %>\n  beforeLoad: async () => {\n    // Other redirect strategies are possible; see\n    // https://github.com/TanStack/router/tree/main/examples/react/i18n-paraglide#offline-redirect\n    if (typeof document !== 'undefined') {\n      document.documentElement.setAttribute('lang', getLocale())\n    }\n  },\n<% } %>\n  head: () => ({\n    meta: [\n      {\n        charSet: 'utf-8',\n      },\n      {\n        name: 'viewport',\n        content: 'width=device-width, initial-scale=1',\n      },\n      {\n        title: 'TanStack Start Starter',\n      },\n    ],\n    links: [\n      { rel: 'icon', href: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E' },\n      {\n        rel: 'stylesheet',\n        href: appCss,\n      },\n    ],\n  }),\n  shellComponent: RootDocument\n})\n\nfunction RootDocument({ children }: { children: React.ReactNode }) {\n  return (\n      <% if (addOnEnabled.paraglide) { %><html lang={getLocale()} suppressHydrationWarning><% } else { %><html lang=\"en\" suppressHydrationWarning><% } %>\n      <head>\n        <ScriptOnce>{THEME_INIT_SCRIPT}</ScriptOnce>\n        <HeadContent />\n      </head>\n      <body className=\"font-sans [overflow-wrap:anywhere] antialiased selection:bg-[rgba(79,184,178,0.24)]\">\n        <% for(const integration of integrations.filter(i => i.type === 'provider')) { %><<%= integration.jsName %>>\n        <% } %><Header />\n        {children}\n        <Footer />\n          <TanStackDevtools\n            config={{\n              position: 'bottom-right',\n            }}\n            plugins={[\n              {\n                name: 'Tanstack Router',\n                render: <TanStackRouterDevtoolsPanel />,\n              },\n              <% for(const integration of integrations.filter(i => i.type === 'devtools')) { %><%= integration.jsName %>,<% } %>\n            ]}\n          />\n          <% for(const integration of integrations.filter(i => i.type === 'layout')) { %><<%= integration.jsName %> />\n          <% } %><% for(const integration of integrations.filter(i => i.type === 'provider').reverse()) { %></<%= integration.jsName %>>\n        <% } %><Scripts />\n      </body>\n    </html>\n  )\n}\n<% } %>\n",
+        "src/routes/about.tsx.ejs": "<% if (!includeExamples) { ignoreFile(); return; } %>\nimport { createFileRoute } from '@tanstack/react-router'\n\nexport const Route = createFileRoute('/about')({\n  component: About,\n})\n\nfunction About() {\n  return (\n    <main className=\"page-wrap px-4 py-12\">\n      <section className=\"island-shell rounded-2xl p-6 sm:p-8\">\n        <p className=\"island-kicker mb-2\">About</p>\n        <h1 className=\"display-title mb-3 text-4xl font-bold text-[var(--sea-ink)] sm:text-5xl\">\n          A small starter with room to grow.\n        </h1>\n        <p className=\"m-0 max-w-3xl text-base leading-8 text-[var(--sea-ink-soft)]\">\n          TanStack Start gives you type-safe routing, server functions, and modern SSR defaults.\n          Use this as a clean foundation, then layer in your own routes, styling, and add-ons.\n        </p>\n      </section>\n    </main>\n  )\n}\n",
+        "src/routes/index.tsx.ejs": "<% if (blank) { %>\nimport { createFileRoute } from '@tanstack/react-router'\n\nexport const Route = createFileRoute('/')({ component: Home })\n\nfunction Home() {\n  return (\n    <main>\n      <h1>Welcome to TanStack Start</h1>\n      <p>\n        Edit <code>src/routes/index.tsx</code> to get started.\n      </p>\n    </main>\n  )\n}\n<% } else if (!includeExamples) { %>\nimport { createFileRoute } from \"@tanstack/react-router\";\n\nexport const Route = createFileRoute(\"/\")({ component: Home });\n\nfunction Home() {\n  return (\n    <div className=\"p-8\">\n      <h1 className=\"text-4xl font-bold\">Welcome to TanStack Start</h1>\n      <p className=\"mt-4 text-lg\">\n        Edit <code>src/routes/index.tsx</code> to get started.\n      </p>\n    </div>\n  );\n}\n<% } else { %>\nimport { createFileRoute } from \"@tanstack/react-router\";\n\nexport const Route = createFileRoute(\"/\")({ component: App });\n\nfunction App() {\n  return (\n    <main className=\"page-wrap px-4 pt-14 pb-8\">\n      <section className=\"island-shell rise-in relative overflow-hidden rounded-[2rem] px-6 py-10 sm:px-10 sm:py-14\">\n        <div className=\"pointer-events-none absolute -top-24 -left-20 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(79,184,178,0.32),transparent_66%)]\" />\n        <div className=\"pointer-events-none absolute -right-20 -bottom-20 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(47,106,74,0.18),transparent_66%)]\" />\n        <p className=\"island-kicker mb-3\">TanStack Start Base Template</p>\n        <h1 className=\"display-title mb-5 max-w-3xl text-4xl leading-[1.02] font-bold tracking-tight text-[var(--sea-ink)] sm:text-6xl\">\n          Start simple, ship quickly.\n        </h1>\n        <p className=\"mb-8 max-w-2xl text-base text-[var(--sea-ink-soft)] sm:text-lg\">\n          This base starter intentionally keeps things light: two routes, clean structure,\n          and the essentials you need to build from scratch.\n        </p>\n        <div className=\"flex flex-wrap gap-3\">\n          <a\n            href=\"/about\"\n            className=\"rounded-full border border-[rgba(50,143,151,0.3)] bg-[rgba(79,184,178,0.14)] px-5 py-2.5 text-sm font-semibold text-[var(--lagoon-deep)] no-underline transition hover:-translate-y-0.5 hover:bg-[rgba(79,184,178,0.24)]\"\n          >\n            About This Starter\n          </a>\n          <a\n            href=\"https://tanstack.com/router\"\n            target=\"_blank\"\n            rel=\"noopener noreferrer\"\n            className=\"rounded-full border border-[rgba(23,58,64,0.2)] bg-white/50 px-5 py-2.5 text-sm font-semibold text-[var(--sea-ink)] no-underline transition hover:-translate-y-0.5 hover:border-[rgba(23,58,64,0.35)]\"\n          >\n            Router Guide\n          </a>\n        </div>\n      </section>\n\n      <section className=\"mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4\">\n          {[\n            ['Type-Safe Routing', 'Routes and links stay in sync across every page.'],\n            ['Server Functions', 'Call server code from your UI without creating API boilerplate.'],\n            ['Streaming by Default', 'Ship progressively rendered responses for faster experiences.'],\n            ['Tailwind Native', 'Design quickly with utility-first styling and reusable tokens.'],\n          ].map(([title, desc], index) => (\n            <article\n              key={title}\n              className=\"island-shell feature-card rise-in rounded-2xl p-5\"\n              style={{ animationDelay: `${index * 90 + 80}ms` }}\n            >\n              <h2 className=\"mb-2 text-base font-semibold text-[var(--sea-ink)]\">{title}</h2>\n              <p className=\"m-0 text-sm text-[var(--sea-ink-soft)]\">{desc}</p>\n            </article>\n          ))}\n      </section>\n\n      <section className=\"island-shell mt-8 rounded-2xl p-6\">\n        <p className=\"island-kicker mb-2\">Quick Start</p>\n        <ul className=\"m-0 list-disc space-y-2 pl-5 text-sm text-[var(--sea-ink-soft)]\">\n          <li>\n            Edit <code>src/routes/index.tsx</code> to customize the home page.\n          </li>\n          <li>\n            Update <code>src/components/Header.tsx</code> and <code>src/components/Footer.tsx</code>{' '}\n            for brand links.\n          </li>\n          <li>\n            Add routes in <code>src/routes</code> and tweak visual tokens in <code>src/styles.css</code>.\n          </li>\n        </ul>\n      </section>\n    </main>\n  );\n}\n<% } %>\n",
+        "src/start.ts.ejs": "<% const sentryWorker = addOnEnabled.sentry && addOnEnabled.cloudflare; if (routerOnly || (!addOnEnabled.clerk && !addOnEnabled.workos && !sentryWorker)) { ignoreFile(); return; } %>\nimport { createCsrfMiddleware, createStart } from '@tanstack/react-start'\n<% if (sentryWorker) { %>import {\n  sentryGlobalFunctionMiddleware,\n  sentryGlobalRequestMiddleware,\n} from '@sentry/tanstackstart-react'\n<% } %><% if (addOnEnabled.clerk) { %>\nimport { clerkMiddleware } from '@clerk/tanstack-react-start/server'\n<% } %>\n<% if (addOnEnabled.workos) { %>\nimport { authkitMiddleware } from '@workos/authkit-tanstack-react-start'\n<% } %>\n\nconst csrfMiddleware = createCsrfMiddleware({\n  filter: (context) => context.handlerType === 'serverFn',\n})\n\nexport const startInstance = createStart(() => ({\n  requestMiddleware: [\n    <% if (sentryWorker) { %>sentryGlobalRequestMiddleware,<% } %>\n    csrfMiddleware,\n    <% if (addOnEnabled.clerk) { %>clerkMiddleware(),<% } %>\n    <% if (addOnEnabled.workos) { %>authkitMiddleware(),<% } %>\n  ],\n  <% if (sentryWorker) { %>functionMiddleware: [sentryGlobalFunctionMiddleware],\n  <% } %>\n}))\n",
+        "src/styles.css.ejs": "<% if (blank) { %>\n<% if (tailwind) { %>@import \"tailwindcss\";\n\n<% } else { %>\n* {\n  box-sizing: border-box;\n}\n<% } %>\n\nbody {\n  margin: 0;\n  font-family: system-ui, sans-serif;\n}\n\nmain {\n  width: min(42rem, calc(100% - 2rem));\n  margin: 4rem auto;\n}\n<% } else if (!includeExamples) { %>\n@import \"tailwindcss\";\n\nhtml,\nbody,\n#app {\n  min-height: 100%;\n}\n\nbody {\n  margin: 0;\n}\n<% } else { %>\n@import url(\"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap\");\n@import \"tailwindcss\";\n@plugin \"@tailwindcss/typography\";\n\n@theme {\n  --font-sans: \"Manrope\", ui-sans-serif, system-ui, sans-serif;\n}\n\n:root {\n  --sea-ink: #173a40;\n  --sea-ink-soft: #416166;\n  --lagoon: #4fb8b2;\n  --lagoon-deep: #328f97;\n  --palm: #2f6a4a;\n  --sand: #e7f0e8;\n  --foam: #f3faf5;\n  --surface: rgba(255, 255, 255, 0.74);\n  --surface-strong: rgba(255, 255, 255, 0.9);\n  --line: rgba(23, 58, 64, 0.14);\n  --inset-glint: rgba(255, 255, 255, 0.82);\n  --kicker: rgba(47, 106, 74, 0.9);\n  --bg-base: #e7f3ec;\n  --header-bg: rgba(251, 255, 248, 0.84);\n  --chip-bg: rgba(255, 255, 255, 0.8);\n  --chip-line: rgba(47, 106, 74, 0.18);\n  --link-bg-hover: rgba(255, 255, 255, 0.9);\n  --hero-a: rgba(79, 184, 178, 0.36);\n  --hero-b: rgba(47, 106, 74, 0.2);\n}\n\n:root[data-theme=\"dark\"] {\n  --sea-ink: #d7ece8;\n  --sea-ink-soft: #afcdc8;\n  --lagoon: #60d7cf;\n  --lagoon-deep: #8de5db;\n  --palm: #6ec89a;\n  --sand: #0f1a1e;\n  --foam: #101d22;\n  --surface: rgba(16, 30, 34, 0.8);\n  --surface-strong: rgba(15, 27, 31, 0.92);\n  --line: rgba(141, 229, 219, 0.18);\n  --inset-glint: rgba(194, 247, 238, 0.14);\n  --kicker: #b8efe5;\n  --bg-base: #0a1418;\n  --header-bg: rgba(10, 20, 24, 0.8);\n  --chip-bg: rgba(13, 28, 32, 0.9);\n  --chip-line: rgba(141, 229, 219, 0.24);\n  --link-bg-hover: rgba(24, 44, 49, 0.8);\n  --hero-a: rgba(96, 215, 207, 0.18);\n  --hero-b: rgba(110, 200, 154, 0.12);\n}\n\n@media (prefers-color-scheme: dark) {\n  :root:not([data-theme=\"light\"]) {\n    --sea-ink: #d7ece8;\n    --sea-ink-soft: #afcdc8;\n    --lagoon: #60d7cf;\n    --lagoon-deep: #8de5db;\n    --palm: #6ec89a;\n    --sand: #0f1a1e;\n    --foam: #101d22;\n    --surface: rgba(16, 30, 34, 0.8);\n    --surface-strong: rgba(15, 27, 31, 0.92);\n    --line: rgba(141, 229, 219, 0.18);\n    --inset-glint: rgba(194, 247, 238, 0.14);\n    --kicker: #b8efe5;\n    --bg-base: #0a1418;\n    --header-bg: rgba(10, 20, 24, 0.8);\n    --chip-bg: rgba(13, 28, 32, 0.9);\n    --chip-line: rgba(141, 229, 219, 0.24);\n    --link-bg-hover: rgba(24, 44, 49, 0.8);\n    --hero-a: rgba(96, 215, 207, 0.18);\n    --hero-b: rgba(110, 200, 154, 0.12);\n  }\n}\n\nhtml,\nbody,\n#app {\n  min-height: 100%;\n}\n\nbody {\n  margin: 0;\n  color: var(--sea-ink);\n  font-family: var(--font-sans);\n  background-color: var(--bg-base);\n  background:\n    radial-gradient(1100px 620px at -8% -10%, var(--hero-a), transparent 58%),\n    radial-gradient(1050px 620px at 112% -12%, var(--hero-b), transparent 62%),\n    radial-gradient(720px 380px at 50% 115%, rgba(79, 184, 178, 0.1), transparent 68%),\n    linear-gradient(180deg, color-mix(in oklab, var(--sand) 68%, white) 0%, var(--foam) 44%, var(--bg-base) 100%);\n  overflow-x: hidden;\n  -webkit-font-smoothing: antialiased;\n  -moz-osx-font-smoothing: grayscale;\n}\n\nbody::before {\n  content: \"\";\n  position: fixed;\n  inset: 0;\n  pointer-events: none;\n  z-index: -1;\n  opacity: 0.28;\n  background:\n    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.8), transparent 34%),\n    radial-gradient(circle at 78% 26%, rgba(79, 184, 178, 0.2), transparent 42%),\n    radial-gradient(circle at 42% 82%, rgba(47, 106, 74, 0.14), transparent 36%);\n}\n\nbody::after {\n  content: \"\";\n  position: fixed;\n  inset: 0;\n  pointer-events: none;\n  z-index: -1;\n  opacity: 0.14;\n  background-image:\n    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),\n    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);\n  background-size: 28px 28px;\n  mask-image: radial-gradient(circle at 50% 30%, black, transparent 78%);\n}\n\na {\n  color: var(--lagoon-deep);\n  text-decoration-color: rgba(50, 143, 151, 0.4);\n  text-decoration-thickness: 1px;\n  text-underline-offset: 2px;\n}\n\na:hover {\n  color: #246f76;\n}\n\ncode {\n  font-size: 0.9em;\n  border: 1px solid var(--line);\n  background: color-mix(in oklab, var(--surface-strong) 82%, white 18%);\n  border-radius: 7px;\n  padding: 2px 7px;\n}\n\npre code {\n  border: 0;\n  background: transparent;\n  padding: 0;\n  border-radius: 0;\n  font-size: inherit;\n  color: inherit;\n}\n\n.page-wrap {\n  width: min(1080px, calc(100% - 2rem));\n  margin-inline: auto;\n}\n\n.display-title {\n  font-family: \"Fraunces\", Georgia, serif;\n}\n\n.island-shell {\n  border: 1px solid var(--line);\n  background: linear-gradient(165deg, var(--surface-strong), var(--surface));\n  box-shadow:\n    0 1px 0 var(--inset-glint) inset,\n    0 22px 44px rgba(30, 90, 72, 0.1),\n    0 6px 18px rgba(23, 58, 64, 0.08);\n  backdrop-filter: blur(4px);\n}\n\n.feature-card {\n  background: linear-gradient(165deg, color-mix(in oklab, var(--surface-strong) 93%, white 7%), var(--surface));\n  box-shadow:\n    0 1px 0 var(--inset-glint) inset,\n    0 18px 34px rgba(30, 90, 72, 0.1),\n    0 4px 14px rgba(23, 58, 64, 0.06);\n}\n\n.feature-card:hover {\n  transform: translateY(-2px);\n  border-color: color-mix(in oklab, var(--lagoon-deep) 35%, var(--line));\n}\n\n.demo-page {\n  width: min(1080px, calc(100% - 2rem));\n  margin-inline: auto;\n  padding-block: clamp(2.25rem, 6vw, 4.5rem);\n  color: var(--sea-ink);\n}\n\n.demo-page-wide {\n  width: min(1280px, calc(100% - 2rem));\n}\n\n.demo-center {\n  min-height: calc(100vh - 13rem);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n}\n\n.demo-panel,\n.demo-card {\n  border: 1px solid var(--line);\n  background: linear-gradient(165deg, var(--surface-strong), var(--surface));\n  box-shadow:\n    0 1px 0 var(--inset-glint) inset,\n    0 18px 34px rgba(30, 90, 72, 0.1),\n    0 4px 14px rgba(23, 58, 64, 0.06);\n  backdrop-filter: blur(4px);\n}\n\n.demo-panel {\n  border-radius: 1.25rem;\n  padding: clamp(1.25rem, 4vw, 2rem);\n}\n\n.demo-card {\n  border-radius: 1rem;\n  padding: 1rem;\n}\n\n.demo-title {\n  margin: 0;\n  color: var(--sea-ink);\n  font-size: clamp(1.75rem, 4vw, 2.75rem);\n  line-height: 1.05;\n  font-weight: 800;\n  letter-spacing: 0;\n}\n\n.demo-section-title {\n  margin: 0;\n  color: var(--sea-ink);\n  font-size: 1rem;\n  font-weight: 700;\n}\n\n.demo-muted {\n  color: var(--sea-ink-soft);\n}\n\n.demo-input,\n.demo-select,\n.demo-textarea {\n  width: 100%;\n  border: 1px solid var(--line);\n  border-radius: 0.75rem;\n  background: color-mix(in oklab, var(--surface-strong) 88%, white 12%);\n  color: var(--sea-ink);\n  outline: none;\n  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;\n}\n\n.demo-input,\n.demo-select {\n  padding: 0.7rem 0.9rem;\n}\n\n.demo-input-fit {\n  width: auto;\n}\n\n.demo-textarea {\n  min-height: 7rem;\n  padding: 0.8rem 0.9rem;\n  resize: vertical;\n}\n\n.demo-input:focus,\n.demo-select:focus,\n.demo-textarea:focus {\n  border-color: color-mix(in oklab, var(--lagoon-deep) 58%, var(--line));\n  box-shadow: 0 0 0 3px color-mix(in oklab, var(--lagoon) 24%, transparent);\n}\n\n.demo-button {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 0.5rem;\n  border: 1px solid color-mix(in oklab, var(--lagoon-deep) 34%, var(--line));\n  border-radius: 0.85rem;\n  background: color-mix(in oklab, var(--lagoon) 22%, var(--surface-strong));\n  color: var(--sea-ink);\n  padding: 0.72rem 1rem;\n  font-size: 0.9rem;\n  font-weight: 700;\n  line-height: 1;\n  cursor: pointer;\n}\n\n.demo-button:hover {\n  transform: translateY(-1px);\n  background: color-mix(in oklab, var(--lagoon) 30%, var(--surface-strong));\n}\n\n.demo-button:disabled {\n  cursor: not-allowed;\n  opacity: 0.55;\n  transform: none;\n}\n\n.demo-button-secondary {\n  border-color: var(--line);\n  background: color-mix(in oklab, var(--surface-strong) 74%, transparent);\n  color: var(--sea-ink-soft);\n}\n\n.demo-button-danger {\n  border-color: rgba(196, 71, 71, 0.28);\n  background: rgba(196, 71, 71, 0.1);\n  color: #9f3030;\n}\n\n.demo-list-item {\n  border: 1px solid var(--line);\n  border-radius: 0.9rem;\n  background: color-mix(in oklab, var(--chip-bg) 82%, transparent);\n  padding: 0.9rem 1rem;\n}\n\n.demo-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.35rem;\n  border: 1px solid var(--chip-line);\n  border-radius: 999px;\n  background: var(--chip-bg);\n  color: var(--sea-ink-soft);\n  padding: 0.35rem 0.65rem;\n  font-size: 0.75rem;\n  font-weight: 700;\n}\n\n.demo-alert {\n  border: 1px solid rgba(193, 126, 42, 0.3);\n  border-radius: 1rem;\n  background: rgba(193, 126, 42, 0.1);\n  color: var(--sea-ink);\n  padding: 1rem;\n}\n\n.demo-alert-danger {\n  border-color: rgba(196, 71, 71, 0.3);\n  background: rgba(196, 71, 71, 0.1);\n}\n\n.demo-code-block {\n  border: 1px solid var(--line);\n  border-radius: 1rem;\n  background: color-mix(in oklab, var(--chip-bg) 88%, transparent);\n  color: var(--sea-ink);\n  padding: 1rem;\n}\n\n.demo-table-shell {\n  overflow-x: auto;\n  border: 1px solid var(--line);\n  border-radius: 1rem;\n  background: color-mix(in oklab, var(--surface-strong) 78%, transparent);\n}\n\n.demo-table {\n  width: 100%;\n  border-collapse: collapse;\n  color: var(--sea-ink);\n}\n\n.demo-table th,\n.demo-table td {\n  border-bottom: 1px solid var(--line);\n  padding: 0.75rem 1rem;\n  text-align: left;\n}\n\n.demo-table th {\n  background: color-mix(in oklab, var(--chip-bg) 88%, transparent);\n  color: var(--sea-ink);\n  font-weight: 700;\n}\n\n.demo-table tr:hover td {\n  background: color-mix(in oklab, var(--lagoon) 8%, transparent);\n}\n\nbutton,\n.island-shell,\na {\n  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease,\n    transform 180ms ease;\n}\n\n.island-kicker {\n  letter-spacing: 0.16em;\n  text-transform: uppercase;\n  font-weight: 700;\n  font-size: 0.69rem;\n  color: var(--kicker);\n}\n\n.nav-link {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  text-decoration: none;\n  color: var(--sea-ink-soft);\n}\n\n.nav-link::after {\n  content: \"\";\n  position: absolute;\n  left: 0;\n  bottom: -6px;\n  width: 100%;\n  height: 2px;\n  transform: scaleX(0);\n  transform-origin: left;\n  background: linear-gradient(90deg, var(--lagoon), #7ed3bf);\n  transition: transform 170ms ease;\n}\n\n.nav-link:hover,\n.nav-link.is-active {\n  color: var(--sea-ink);\n}\n\n.nav-link:hover::after,\n.nav-link.is-active::after {\n  transform: scaleX(1);\n}\n\n@media (max-width: 640px) {\n  .nav-link::after {\n    bottom: -4px;\n  }\n}\n\n.site-footer {\n  border-top: 1px solid var(--line);\n  background: color-mix(in oklab, var(--header-bg) 84%, transparent 16%);\n}\n\n.rise-in {\n  animation: rise-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both;\n}\n\n@keyframes rise-in {\n  from {\n    opacity: 0;\n    transform: translateY(12px);\n  }\n  to {\n    opacity: 1;\n    transform: translateY(0);\n  }\n}\n<% } %>\n",
+        "tsconfig.json.ejs": "{\n  <% if (addOnEnabled.eslint) { %>\"include\": [\"**/*.ts\", \"**/*.tsx\", \"eslint.config.js\", \"prettier.config.js\", \"<%= bundler %>.config.js\"],\n  <% } else { %>\"include\": [\"**/*.ts\", \"**/*.tsx\"],<% } %>\n  \"compilerOptions\": {\n    \"target\": \"ES2022\",\n    \"jsx\": \"react-jsx\",\n    \"module\": \"ESNext\",\n    \"paths\": {\n      \"#/*\": [\"./src/*\"],\n      \"@/*\": [\"./src/*\"]<% if (addOnEnabled.events || addOnEnabled.resume) { %>,\n      \"content-collections\": [\"./.content-collections/generated\"]<% } %>\n    },\n    \"lib\": [\"ES2022\", \"DOM\", \"DOM.Iterable\"],\n    \"types\": [\"<%= bundler === 'vite' ? 'vite/client' : '@rsbuild/core/types' %>\"],\n\n    /* Bundler mode */\n    \"moduleResolution\": \"bundler\",\n    \"allowImportingTsExtensions\": true,<% if (addOnEnabled.paraglide) { %>\n    \"allowJs\": true,<% } %>\n    \"verbatimModuleSyntax\": <%= addOnEnabled['start'] ? 'false' : 'true' %>,\n    \"noEmit\": true,\n\n    /* Linting */\n    \"skipLibCheck\": true,\n    \"strict\": true,\n    \"noUnusedLocals\": true,\n    \"noUnusedParameters\": true,\n    \"noFallthroughCasesInSwitch\": true,\n    \"noUncheckedSideEffectImports\": true\n  }\n}\n",
+        "tsr.config.json": "{\n  \"target\": \"react\"\n}\n",
+        "vite.config.ts.ejs": "<% if (bundler !== 'vite') { ignoreFile() } -%>\nimport { defineConfig } from 'vite'\n<% const showDevtools = !blank || integrations.some((integration) => integration.type === 'devtools') -%>\n<% if (showDevtools) { -%>\nimport { devtools } from '@tanstack/devtools-vite'\n<% } -%>\n<% if (addOnEnabled.paraglide) { -%>\nimport { paraglideVitePlugin } from \"@inlang/paraglide-js\"\n<% } -%>\n<% if (routerOnly) { %>\nimport { tanstackRouter } from '@tanstack/router-plugin/vite'\n<% } else { %>\nimport { tanstackStart } from '@tanstack/react-start/plugin/vite';\n<% } %>\n<% if (addOnEnabled.compiler) { -%>\nimport viteReact, { reactCompilerPreset } from '@vitejs/plugin-react'\nimport babel from '@rolldown/plugin-babel'\n<% } else { -%>\nimport viteReact from '@vitejs/plugin-react'\n<% } -%>\n<% if (tailwind) { -%>\nimport tailwindcss from \"@tailwindcss/vite\"\n<% } -%>\n<% for(const integration of integrations.filter(i => i.type === 'vite-plugin')) { %><%- integrationImportContent(integration) %>\n<% } %>\n\nconst config = defineConfig({\n  resolve: { tsconfigPaths: true },\n  plugins: [<% if (showDevtools) { %>devtools(), <% } %><% if (addOnEnabled.paraglide) { %>paraglideVitePlugin({\n    project: './project.inlang',\n    outdir: './src/paraglide',\n    strategy: ['url', \"baseLocale\"],\n  }), <% } %><% for(const integration of integrations.filter(i => i.type === 'vite-plugin')) { %><%- integrationImportCode(integration) %>,<% } %>\n    <% if (tailwind) { %>tailwindcss(),<% } %>\n    <% if (routerOnly) { %>tanstackRouter({ target: 'react', autoCodeSplitting: true }),<% } else { %>tanstackStart(),<% } %>\n    viteReact(),<% if (addOnEnabled.compiler) { %>\n    babel({ presets: [reactCompilerPreset()] }),<% } %>\n  ],\n})\n\nexport default config\n"
+    }
+};

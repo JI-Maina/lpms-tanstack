@@ -1,0 +1,48 @@
+import { createSignal, render, createComponent, DevtoolsProvider, PiPProvider, Portal, Show } from '../chunk/ANHM5XJC.js';
+import '../chunk/ED2A3ZGC.js';
+import { ClientEventBus } from '@tanstack/devtools-event-bus/client';
+
+function mountDevtools(options) {
+  const {
+    el,
+    plugins,
+    config,
+    eventBusConfig,
+    onSetPlugins,
+    onSetLiveConfig
+  } = options;
+  const eventBus = new ClientEventBus(eventBusConfig);
+  eventBus.start();
+  const [devtools, setDevtools] = createSignal();
+  void import('../devtools/5FNVPS6V.js').then((mod) => setDevtools(() => mod.default));
+  const dispose = render(() => createComponent(DevtoolsProvider, {
+    plugins,
+    config,
+    onSetPlugins,
+    onSetLiveConfig,
+    get children() {
+      return createComponent(PiPProvider, {
+        get children() {
+          return createComponent(Portal, {
+            mount: el,
+            get children() {
+              return createComponent(Show, {
+                get when() {
+                  return devtools();
+                },
+                keyed: true,
+                children: (Shell) => createComponent(Shell, {})
+              });
+            }
+          });
+        }
+      });
+    }
+  }), el);
+  return {
+    dispose,
+    eventBus
+  };
+}
+
+export { mountDevtools };

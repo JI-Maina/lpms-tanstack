@@ -1,0 +1,337 @@
+import { readFileSync, statSync } from "node:fs";
+import { basename, isAbsolute, join, relative, resolve } from "node:path";
+import { t as createIntentFsCache } from "./fs-cache-SVsmCAwk.mjs";
+import { r as readScalarField, t as parseFrontmatter } from "./frontmatter-CYN1FPyA.mjs";
+import { n as isRecord, r as stringArray, t as errorMessage } from "./guards-DQYBd2UB.mjs";
+import { i as toPosixPath } from "./paths-DHxgmy6K.mjs";
+import { n as normalizeVersion, r as versionCore, t as compareVersions } from "./version-CjEJ6tGB.mjs";
+import { n as readPackageArtifacts } from "./artifact-coverage-EOdZg-1L.mjs";
+// src/staleness/check.ts
+const DRIFT_RANK = {
+	patch: 1,
+	minor: 2,
+	major: 3
+};
+function classifyVersionDrift(oldVer, newVer) {
+	const oldVersion = normalizeVersion(oldVer);
+	const newVersion = normalizeVersion(newVer);
+	if (!oldVersion || !newVersion) return null;
+	if (compareVersions(newVersion, oldVersion) <= 0) return null;
+	const previous = versionCore(oldVersion);
+	const current = versionCore(newVersion);
+	if (!previous || !current) return null;
+	if (current.major !== previous.major) return "major";
+	if (current.minor !== previous.minor) return "minor";
+	return "patch";
+}
+function sameVersion(a, b) {
+	const left = normalizeVersion(a);
+	const right = normalizeVersion(b);
+	return left !== null && right !== null ? left === right : a === b;
+}
+const NPM_REGISTRY_FETCH_TIMEOUT_MS = 5e3;
+async function fetchNpmVersion(packageName) {
+	try {
+		const res = await fetch(`https://registry.npmjs.org/${encodeURIComponent(packageName)}/latest`, { signal: AbortSignal.timeout(NPM_REGISTRY_FETCH_TIMEOUT_MS) });
+		if (!res.ok) return null;
+		const data = await res.json();
+		return isRecord(data) && typeof data.version === "string" ? data.version : null;
+	} catch {
+		return null;
+	}
+}
+function isStringRecord(value) {
+	return isRecord(value) && Object.values(value).every((entry) => typeof entry === "string");
+}
+function parseSyncState(value) {
+	if (!isRecord(value)) return null;
+	const parsed = {};
+	if (typeof value.library_version === "string") parsed.library_version = value.library_version;
+	if (value.skills && typeof value.skills === "object") {
+		const skills = {};
+		for (const [skillName, skillValue] of Object.entries(value.skills)) {
+			skills[skillName] = {};
+			if (!isRecord(skillValue)) continue;
+			const sourcesSha = skillValue.sources_sha;
+			if (sourcesSha !== void 0 && !isStringRecord(sourcesSha)) continue;
+			if (sourcesSha) skills[skillName].sources_sha = sourcesSha;
+		}
+		parsed.skills = skills;
+	}
+	return parsed;
+}
+const SYNC_STATE_FILE = "skills/sync-state.json";
+function readSyncState(packageDir) {
+	const statePath = join(packageDir, "skills", "sync-state.json");
+	let text;
+	try {
+		text = readFileSync(statePath, "utf8");
+	} catch (err) {
+		if (isRecord(err) && err.code === "ENOENT") return { state: null };
+		return {
+			state: null,
+			problem: `could not be read: ${errorMessage(err)}`
+		};
+	}
+	let json;
+	try {
+		json = JSON.parse(text);
+	} catch (err) {
+		return {
+			state: null,
+			problem: `is not valid JSON: ${errorMessage(err)}`
+		};
+	}
+	const state = parseSyncState(json);
+	if (!state) return {
+		state,
+		problem: "must contain a JSON object"
+	};
+	return { state };
+}
+function syncStateProblemSignal(library, problem) {
+	return {
+		type: "sync-state-unreadable",
+		library,
+		subject: SYNC_STATE_FILE,
+		reasons: [`${SYNC_STATE_FILE} ${problem}; new source checks for this package were skipped`],
+		needsReview: true
+	};
+}
+function readPackageName(packageDir, fsCache) {
+	const packageJson = fsCache.readPackageJson(packageDir);
+	return typeof packageJson?.name === "string" ? packageJson.name : relative(process.cwd(), packageDir) || "unknown";
+}
+function normalizeList(values) {
+	return [...new Set(values ?? [])].sort((a, b) => a.localeCompare(b));
+}
+function sameStringList(a, b) {
+	const left = normalizeList(a);
+	const right = normalizeList(b);
+	return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+function artifactPackageMatches(artifact, packageName, relPackageDir) {
+	if (!relPackageDir) return true;
+	if (artifact.packages.includes(packageName)) return true;
+	if (artifact.packages.includes(relPackageDir)) return true;
+	if (artifact.path?.startsWith(`${relPackageDir}/`)) return true;
+	return artifact.packages.length === 0 && artifact.path === void 0;
+}
+function resolveArtifactSkillPaths(artifact, packageDir, artifactRoot) {
+	if (!artifact.path) return [];
+	const candidatePaths = [isAbsolute(artifact.path) ? artifact.path : join(artifactRoot, artifact.path), isAbsolute(artifact.path) ? artifact.path : join(packageDir, artifact.path)];
+	if (artifact.package && artifact.path.startsWith("skills/")) candidatePaths.push(join(artifactRoot, artifact.package, artifact.path));
+	return [...new Set(candidatePaths.map((path) => toPosixPath(resolve(path))))];
+}
+function findMatchingSkill(artifact, skillsByPath, skillsByName, packageDir, artifactRoot) {
+	for (const candidatePath of resolveArtifactSkillPaths(artifact, packageDir, artifactRoot)) {
+		const match = skillsByPath.get(candidatePath);
+		if (match) return match;
+	}
+	return (artifact.slug ? skillsByName.get(artifact.slug) : void 0) ?? (artifact.name ? skillsByName.get(artifact.name) : void 0) ?? null;
+}
+/**
+* SKILL.md files that a tree entry declares outside `<package>/skills`, for
+* example `maintainer add --path guides/guide/SKILL.md`. Only files inside the
+* package count, so a tree cannot point the check at other directories.
+*/
+function findTreeSkillFiles({ artifactRoot, knownPaths, packageArtifacts, packageDir }) {
+	const known = new Set(knownPaths.keys());
+	const found = [];
+	for (const artifact of packageArtifacts) {
+		const candidates = resolveArtifactSkillPaths(artifact, packageDir, artifactRoot);
+		for (const candidate of candidates) {
+			if (known.has(candidate)) break;
+			const fromPackage = toPosixPath(relative(packageDir, candidate));
+			if (fromPackage === "" || fromPackage === ".." || fromPackage.startsWith("../") || isAbsolute(fromPackage)) continue;
+			if (basename(candidate) !== "SKILL.md") continue;
+			if (!statSync(candidate, { throwIfNoEntry: false })?.isFile()) continue;
+			known.add(candidate);
+			found.push(candidate);
+			break;
+		}
+	}
+	return found;
+}
+function skillRelName(filePath, skillsDir, packageDir) {
+	const fromSkills = toPosixPath(relative(skillsDir, filePath));
+	return (fromSkills.startsWith("../") ? toPosixPath(relative(packageDir, filePath)) : fromSkills).replace(/[/\\]SKILL\.md$/, "");
+}
+function readLibraryVersionIsNotString(fm) {
+	if (!fm) return false;
+	const metadata = fm.metadata;
+	const raw = (isRecord(metadata) ? metadata.library_version : void 0) ?? fm.library_version;
+	return raw !== void 0 && raw !== null && typeof raw !== "string";
+}
+const reportedWarningSets = /* @__PURE__ */ new WeakSet();
+function claimParseWarningSignals(artifacts, library, artifactRoot) {
+	if (!artifacts || reportedWarningSets.has(artifacts)) return [];
+	reportedWarningSets.add(artifacts);
+	return artifacts.warnings.map((warning) => {
+		const artifactPath = toPosixPath(relative(artifactRoot, warning.artifactPath));
+		return {
+			type: "artifact-parse-warning",
+			library,
+			subject: artifactPath,
+			reasons: [warning.message],
+			needsReview: true,
+			artifactPath
+		};
+	});
+}
+function buildArtifactSignals({ artifactRoot, artifacts, currentVersion, library, packageArtifacts, packageDir, skillMetas, skillsByPath }) {
+	if (!artifacts) return [];
+	const skillsByName = new Map(skillMetas.map((skill) => [skill.relName, skill]));
+	const artifactFiles = new Map([...artifacts.skillTrees, ...artifacts.domainMaps].map((file) => [file.path, file]));
+	const signals = [];
+	for (const artifact of packageArtifacts) {
+		const subject = artifact.slug ?? artifact.name ?? artifact.path;
+		const matchingSkill = findMatchingSkill(artifact, skillsByPath, skillsByName, packageDir, artifactRoot);
+		if (artifact.path && !matchingSkill) {
+			signals.push({
+				type: "artifact-skill-missing",
+				library,
+				subject,
+				reasons: [`artifact skill path does not resolve to a generated SKILL.md (${artifact.path})`],
+				needsReview: true,
+				artifactPath: artifact.artifactPath,
+				skill: artifact.slug ?? artifact.name
+			});
+			continue;
+		}
+		if (!matchingSkill) continue;
+		if (matchingSkill.sources !== void 0 && artifact.sources.length > 0 && !sameStringList(matchingSkill.sources, artifact.sources)) signals.push({
+			type: "artifact-source-drift",
+			library,
+			subject,
+			reasons: ["artifact sources differ from SKILL.md frontmatter sources"],
+			needsReview: true,
+			artifactPath: artifact.artifactPath,
+			skill: matchingSkill.relName
+		});
+		const artifactVersion = artifactFiles.get(artifact.artifactPath)?.libraryVersion;
+		if (artifactVersion && matchingSkill.libraryVersion && !sameVersion(artifactVersion, matchingSkill.libraryVersion) && (currentVersion === null || !sameVersion(matchingSkill.libraryVersion, currentVersion))) signals.push({
+			type: "artifact-library-version-drift",
+			library,
+			subject,
+			reasons: [`artifact library.version (${artifactVersion}) differs from SKILL.md library_version (${matchingSkill.libraryVersion})`],
+			needsReview: true,
+			artifactPath: artifact.artifactPath,
+			skill: matchingSkill.relName
+		});
+	}
+	return signals;
+}
+function artifactCoversPackage(artifact, packageName, relPackageDir) {
+	return artifact.packages.includes(packageName) || artifact.packages.includes(relPackageDir) || artifact.package === packageName || artifact.package === relPackageDir || artifact.path?.startsWith(`${relPackageDir}/`) === true;
+}
+function buildWorkspaceCoverageSignals({ artifactRoot, artifacts, packageDirs, fsCache }) {
+	if (!artifacts) return [];
+	const signals = [];
+	for (const packageDir of packageDirs) {
+		if (fsCache.readPackageJson(packageDir)?.private === true) continue;
+		if (fsCache.findSkillFiles(join(packageDir, "skills")).length > 0) continue;
+		const packageName = readPackageName(packageDir, fsCache);
+		const relPackageDir = toPosixPath(relative(artifactRoot, packageDir));
+		if (artifacts.ignoredPackages.some((ignore) => ignore.packageName === packageName || ignore.packageName === relPackageDir)) continue;
+		if (artifacts.skills.some((artifact) => artifactCoversPackage(artifact, packageName, relPackageDir))) continue;
+		signals.push({
+			type: "missing-package-coverage",
+			library: packageName,
+			subject: packageName,
+			reasons: ["workspace package is not represented by generated skills or _artifacts coverage"],
+			needsReview: true,
+			packageName,
+			packageRoot: relPackageDir
+		});
+	}
+	return signals;
+}
+async function checkStaleness(packageDir, packageName, artifactRoot = packageDir, { fsCache = createIntentFsCache(), artifacts = readPackageArtifacts(artifactRoot) } = {}) {
+	const skillsDir = join(packageDir, "skills");
+	const library = packageName ?? readPackageName(packageDir, fsCache);
+	const parseWarningSignals = claimParseWarningSignals(artifacts, library, artifactRoot);
+	const relPackageDir = toPosixPath(relative(artifactRoot, packageDir));
+	const readSkillMeta = (filePath) => {
+		const fm = parseFrontmatter(filePath);
+		const libraryVersion = readScalarField(fm, "library_version");
+		return {
+			relName: skillRelName(filePath, skillsDir, packageDir),
+			filePath,
+			libraryVersion,
+			libraryVersionIsNotString: libraryVersion === void 0 && readLibraryVersionIsNotString(fm),
+			sources: Array.isArray(fm?.sources) ? stringArray(fm.sources) : void 0
+		};
+	};
+	const generatedMetas = fsCache.findSkillFiles(skillsDir).map(readSkillMeta);
+	const skillsByPath = new Map(generatedMetas.map((skill) => [toPosixPath(resolve(skill.filePath)), skill]));
+	const packageArtifacts = (artifacts?.skills ?? []).filter((artifact) => artifactPackageMatches(artifact, library, relPackageDir));
+	const treeMetas = findTreeSkillFiles({
+		artifactRoot,
+		knownPaths: skillsByPath,
+		packageArtifacts,
+		packageDir
+	}).map(readSkillMeta);
+	for (const skill of treeMetas) skillsByPath.set(skill.filePath, skill);
+	const skillMetas = [...generatedMetas, ...treeMetas];
+	const localVersion = fsCache.readPackageJson(packageDir)?.version;
+	const currentVersion = await (typeof localVersion === "string" ? localVersion : fetchNpmVersion(library));
+	const driftBySkill = /* @__PURE__ */ new Map();
+	let largestDrift = null;
+	for (const skill of skillMetas) {
+		if (!currentVersion || !skill.libraryVersion) continue;
+		const drift = classifyVersionDrift(skill.libraryVersion, currentVersion);
+		driftBySkill.set(skill, drift);
+		if (drift !== null && (largestDrift === null || DRIFT_RANK[drift] > DRIFT_RANK[largestDrift.drift])) largestDrift = {
+			skillVersion: skill.libraryVersion,
+			drift
+		};
+	}
+	const firstSkillVersion = skillMetas.find((s) => s.libraryVersion)?.libraryVersion ?? null;
+	const skillVersion = largestDrift?.skillVersion ?? firstSkillVersion;
+	const versionDrift = largestDrift?.drift ?? null;
+	const syncRead = readSyncState(packageDir);
+	const syncState = syncRead.state;
+	const syncStateSignals = syncRead.problem ? [syncStateProblemSignal(library, syncRead.problem)] : [];
+	const skills = skillMetas.map((skill) => {
+		const reasons = [];
+		if (skill.libraryVersionIsNotString) reasons.push("library_version is not a string; quote it in the SKILL.md frontmatter (for example \"1.0\")");
+		if (skill.libraryVersion && !currentVersion) reasons.push(`the current version could not be determined, so version drift was not checked (library_version ${skill.libraryVersion})`);
+		if (driftBySkill.get(skill)) reasons.push(`version drift (${skill.libraryVersion} → ${currentVersion})`);
+		const stateSkills = syncState?.skills;
+		const skillState = stateSkills?.[skill.relName];
+		const storedShas = skillState?.sources_sha ?? {};
+		const addedAfterSync = stateSkills !== void 0 && skillState === void 0;
+		if (skill.sources && (addedAfterSync || Object.keys(storedShas).length > 0)) {
+			for (const source of skill.sources) if (!storedShas[source]) reasons.push(`new source (${source})`);
+		}
+		return {
+			name: skill.relName,
+			reasons,
+			needsReview: reasons.length > 0
+		};
+	});
+	const artifactSignals = buildArtifactSignals({
+		artifactRoot,
+		artifacts,
+		currentVersion,
+		library,
+		packageArtifacts,
+		packageDir,
+		skillMetas,
+		skillsByPath
+	});
+	return {
+		library,
+		currentVersion,
+		skillVersion,
+		versionDrift,
+		skills,
+		signals: [
+			...parseWarningSignals,
+			...syncStateSignals,
+			...artifactSignals
+		]
+	};
+}
+export { checkStaleness as n, readPackageName as r, buildWorkspaceCoverageSignals as t };

@@ -1,0 +1,7 @@
+import type { AddOnCompiled, Framework, FrameworkDefinition } from './types.js';
+export declare function createFrameworkFromManifest(framework: Omit<FrameworkDefinition, 'addOns'> & {
+    addOns: Array<AddOnCompiled>;
+}): Framework;
+export declare function getFrameworkById(id: string): Framework | undefined;
+export declare function getFrameworkByName(name: string): Framework | undefined;
+export declare function getFrameworks(): Framework[];

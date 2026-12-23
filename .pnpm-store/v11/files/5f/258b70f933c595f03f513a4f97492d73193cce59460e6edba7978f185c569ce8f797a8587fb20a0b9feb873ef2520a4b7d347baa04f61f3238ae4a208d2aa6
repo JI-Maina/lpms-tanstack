@@ -1,0 +1,182 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
+import { a as isPackageExcluded, c as parseSkillSources, i as getEffectiveExcludePatterns, o as isSkillExcluded, r as getConfigDirs, t as compileExcludePatterns } from "./excludes-DYXNG7JI.mjs";
+import { s as readPackageJson, t as resolveProjectContext } from "./project-context-CbhdV_k3.mjs";
+import { o as compileSkillSourcePolicy, s as isSourcePermitted } from "./source-policy-_4X6vtwg.mjs";
+import { t as scanForIntents } from "./scanner-DmX7DL_V.mjs";
+import { n as printNotices, r as printWarnings, t as ALLOW_ALL_NOTICE } from "./cli-output-DVgmwS4z.mjs";
+import { i as writePreparedPackageSkillsUpdate, n as preparePackageSkillsUpdate } from "./package-json-DwDdqHoS.mjs";
+// src/commands/install/permissions.ts
+function selectorForPackage(pkg) {
+	return pkg.kind === "workspace" ? `workspace:${pkg.name}` : pkg.name;
+}
+function parsePermissionPackageId(id) {
+	return id.startsWith("workspace:") ? {
+		kind: "workspace",
+		name: id.slice(10)
+	} : {
+		kind: "npm",
+		name: id
+	};
+}
+function compareText(left, right) {
+	return left.localeCompare(right, "en");
+}
+function terminalSafeText(text) {
+	return stripVTControlCharacters(text).replace(/\s+/g, " ").replace(/\p{Cc}/gu, "");
+}
+function permissionPackages(packages, excludes) {
+	return packages.map((pkg) => {
+		const selector = selectorForPackage(pkg);
+		const id = terminalSafeText(selector);
+		const isIdChanged = id !== selector;
+		const skills = [...pkg.skills].sort((left, right) => compareText(left.name, right.name));
+		return {
+			id,
+			version: terminalSafeText(pkg.version),
+			skills: skills.map((skill) => {
+				const name = terminalSafeText(skill.name);
+				const isNameChanged = name !== skill.name;
+				const isUnshowable = isIdChanged || isNameChanged;
+				return {
+					id: `${id}#${name}`,
+					name,
+					description: terminalSafeText(skill.description),
+					excluded: isUnshowable || isPackageExcluded(pkg.name, excludes) || isSkillExcluded(pkg.name, skill.name, excludes),
+					...isUnshowable && { unshowable: true }
+				};
+			})
+		};
+	});
+}
+function selectedPermissionSkills(packages, selection) {
+	const policy = compileSkillSourcePolicy(parseSkillSources(selection.skills));
+	const excludes = compileExcludePatterns(selection.exclude);
+	return packages.flatMap((pkg) => {
+		const { kind, name } = parsePermissionPackageId(pkg.id);
+		return pkg.skills.filter((skill) => !skill.excluded && policy.permits(name, kind, skill.name) && !isSkillExcluded(name, skill.name, excludes));
+	});
+}
+function normalizePermissions(selected) {
+	const values = [...new Set(selected)];
+	if (values.includes("*")) return ["*"];
+	return values.filter((value) => {
+		const config = parseSkillSources([value]);
+		if (config.mode !== "explicit") return true;
+		const source = config.sources[0];
+		if ("pattern" in source) return true;
+		const others = parseSkillSources(values.filter((other) => other !== value && (source.skill !== void 0 || !other.includes("#"))));
+		return !isSourcePermitted(others, source.id, source.kind, source.skill);
+	}).sort(compareText);
+}
+async function setupInitialPermissions({ dryRun = false, review = false, root, runtime }) {
+	const context = resolveProjectContext({ cwd: root });
+	if (!context.targetPackageJsonPath) throw new Error("Cannot configure permissions: no owning package.json was found.");
+	const originalManifest = readFileSync(context.targetPackageJsonPath, "utf8");
+	const policyManifests = review ? getConfigDirs(root, context).map((dir) => ({
+		dir,
+		manifest: readPackageJson(dir)
+	})) : [];
+	const assertPolicyUnchanged = () => {
+		if (policyManifests.some(({ dir, manifest }) => JSON.stringify(readPackageJson(dir)) !== JSON.stringify(manifest))) throw new Error("Project policy changed during permission review. Run intent install --review again.");
+	};
+	let initial;
+	let inheritedFrom;
+	if (review) for (const { dir, manifest } of policyManifests) {
+		const intent = manifest?.intent;
+		if (intent?.skills === void 0 || intent.skills === null) continue;
+		parseSkillSources(intent.skills);
+		initial = intent.skills;
+		if (join(dir, "package.json") !== context.targetPackageJsonPath) inheritedFrom = join(dir, "package.json");
+		break;
+	}
+	const scan = (runtime.scan ?? ((cwd) => scanForIntents(cwd, { scope: "local" })))(root);
+	const packages = [...scan.packages].sort((left, right) => {
+		return compareText(selectorForPackage(left), selectorForPackage(right));
+	});
+	const excludes = compileExcludePatterns(getEffectiveExcludePatterns({}, context));
+	printWarnings(scan.warnings);
+	const candidates = permissionPackages(packages, excludes);
+	const discoveredSkills = candidates.flatMap((pkg) => pkg.skills);
+	const excludedCount = discoveredSkills.filter((skill) => skill.excluded && !skill.unshowable).length;
+	const availableSkillCount = discoveredSkills.filter((skill) => !skill.excluded).length;
+	console.log(`Found ${discoveredSkills.length} skill${discoveredSkills.length === 1 ? "" : "s"} in ${packages.length} package${packages.length === 1 ? "" : "s"}.`);
+	if (availableSkillCount === 0 && initial === void 0) {
+		console.log(discoveredSkills.length === 0 ? "No intent-enabled skills found. Install a package that ships skills, then run intent install again." : excludedCount === 0 ? "No discovered skill has a name that can be shown and saved. Rename them in their packages, then run intent install again." : "All discovered skills are excluded by intent.exclude. Review your exclusions, then run intent install again.");
+		console.log("Permissions and guidance unchanged.");
+		return { status: "unavailable" };
+	}
+	if (excludedCount > 0) console.log(`${excludedCount} skill${excludedCount === 1 ? "" : "s"} excluded by intent.exclude.`);
+	console.log("Skills can change when dependencies update.");
+	if (inheritedFrom) console.log(`Current permissions inherited from ${inheritedFrom}. Confirming changes creates a local override in ${context.targetPackageJsonPath}; inherited exclusions still apply.`);
+	let selection;
+	if (initial !== void 0) {
+		const edited = await runtime.prompts.editPermissions(candidates, {
+			skills: [...initial],
+			exclude: []
+		});
+		if (edited === null) return { status: "canceled" };
+		selection = edited;
+	} else {
+		const selected = await runtime.prompts.selectPermissions(candidates);
+		if (selected === null) return { status: "canceled" };
+		selection = {
+			skills: selected,
+			exclude: []
+		};
+	}
+	for (;;) {
+		const skills = initial === void 0 ? normalizePermissions(selection.skills) : selection.skills;
+		parseSkillSources(skills);
+		const update = preparePackageSkillsUpdate(context.targetPackageJsonPath, skills, selection.exclude);
+		assertPolicyUnchanged();
+		if (update.source !== originalManifest) throw new Error("Project policy changed during permission review. Run intent install --review again.");
+		const enabled = selectedPermissionSkills(candidates, selection);
+		const packageCount = new Set(enabled.map((skill) => skill.id.split("#")[0])).size;
+		console.log(`Permission destination: ${context.targetPackageJsonPath}`);
+		if (skills.length === 0) console.log("No skills selected. This disables all skill sources, including future sources, until you edit intent.skills.");
+		else {
+			console.log(`Selected: ${enabled.length} skill${enabled.length === 1 ? "" : "s"} from ${packageCount} package${packageCount === 1 ? "" : "s"} currently available.`);
+			if (skills.some((skill) => !skill.includes("#"))) console.log("Package and scope rules also enable future skills in matching sources. Exclusions still apply.");
+		}
+		for (const [label, values] of [["intent.skills", skills], ["Add to intent.exclude", selection.exclude]]) {
+			if (values.length === 0) continue;
+			console.log(`${label}: ${JSON.stringify(values)}`);
+		}
+		if (initial !== void 0) {
+			const before = new Set(initial);
+			const after = new Set(skills);
+			for (const [label, entries] of [["Add permissions", skills.filter((rule) => !before.has(rule))], ["Remove permissions", initial.filter((rule) => !after.has(rule))]]) if (entries.length > 0) console.log(`${label}: ${JSON.stringify(entries.slice(0, 6))}${entries.length > 6 ? ` (+${entries.length - 6} more; choose Show exact proposed configuration in review)` : ""}`);
+		}
+		if (skills.includes("*")) printNotices([ALLOW_ALL_NOTICE]);
+		if (dryRun) return {
+			packageJsonPath: context.targetPackageJsonPath,
+			status: "unchanged"
+		};
+		const confirmation = await (initial === void 0 ? runtime.prompts.confirmWrite(skills.length === 0) : runtime.prompts.confirmWrite(skills.length === 0, true));
+		if (confirmation === "review") {
+			const reviewed = await (initial === void 0 ? runtime.prompts.reviewPermissions : runtime.prompts.editPermissions)(candidates, selection);
+			if (reviewed === null) return { status: "canceled" };
+			selection = reviewed;
+			continue;
+		}
+		if (confirmation === null) return { status: "canceled" };
+		if (confirmation !== true) {
+			console.log("Permissions: canceled.");
+			return { status: "canceled" };
+		}
+		assertPolicyUnchanged();
+		const isCountExact = review || !discoveredSkills.some((skill) => skill.unshowable);
+		const unchanged = initial !== void 0 && JSON.stringify(skills) === JSON.stringify(initial) && selection.exclude.length === 0;
+		return {
+			packageJsonPath: context.targetPackageJsonPath,
+			status: unchanged ? "unchanged" : writePreparedPackageSkillsUpdate(update),
+			available: isCountExact ? {
+				skills: enabled.length,
+				packages: packageCount
+			} : void 0
+		};
+	}
+}
+export { selectedPermissionSkills as n, setupInitialPermissions as r, parsePermissionPackageId as t };

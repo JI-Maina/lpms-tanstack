@@ -1,0 +1,22 @@
+// src/shared/command-runner.ts
+const runnerByPackageManager = {
+	bun: "bunx --no-install --package @tanstack/intent intent",
+	npm: "npm exec --no -- intent",
+	pnpm: "pnpm exec intent",
+	unknown: "npm exec --no -- intent",
+	yarn: "yarn --silent exec -- intent",
+	"yarn-berry": "yarn exec intent"
+};
+/** Use argument arrays for discovered identifiers; strings are trusted templates. */
+function formatIntentCommand(packageManager, args) {
+	const command = runnerByPackageManager[packageManager];
+	const trimmedArgs = typeof args === "string" ? args.trim() : args.map((arg) => {
+		if (arg === "" || arg.startsWith("#") || /[^a-zA-Z0-9_./@#-]/.test(arg)) {
+			const refused = JSON.stringify(arg);
+			throw new Error(`Cannot generate an Intent command for ${refused}: identifiers must contain only letters, numbers, underscores, dots, slashes, @, #, and hyphens, and cannot start with #.`);
+		}
+		return arg;
+	}).join(" ");
+	return trimmedArgs ? `${command} ${trimmedArgs}` : command;
+}
+export { formatIntentCommand as t };

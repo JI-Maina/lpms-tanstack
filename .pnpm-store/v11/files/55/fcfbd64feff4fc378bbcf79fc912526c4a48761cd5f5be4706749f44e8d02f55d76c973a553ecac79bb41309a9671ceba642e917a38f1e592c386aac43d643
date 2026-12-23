@@ -1,0 +1,51 @@
+import type { Environment } from './types.js';
+export declare const SUPPORTED_PACKAGE_MANAGERS: readonly ["npm", "yarn", "pnpm", "bun", "deno"];
+export type PackageManager = (typeof SUPPORTED_PACKAGE_MANAGERS)[number];
+export declare const DEFAULT_PACKAGE_MANAGER: PackageManager;
+export declare function validatePackageManagerSupport(packageManager: PackageManager, addOns: Array<{
+    name: string;
+    supportedPackageManagers?: Array<PackageManager>;
+}>): void;
+export declare function getPackageManager(): PackageManager | undefined;
+export declare function getPackageManagerScriptCommand(packagerManager: PackageManager, args?: Array<string>): {
+    command: string;
+    args: string[];
+};
+export declare function detectPnpmVersion(environment: Environment, cwd: string): Promise<string | undefined>;
+export type ExecuteCommandOptions = {
+    /**
+     * Package names that are allowed to run postinstall/build scripts while the
+     * executed package is being installed. Supported by pnpm 10.2 and newer.
+     */
+    allowBuilds?: Array<string>;
+    /** Unknown versions retain the compatible plain dlx command. */
+    packageManagerVersion?: string;
+};
+export declare function getPackageManagerExecuteCommand(packagerManager: PackageManager, pkg: string, args?: Array<string>, options?: ExecuteCommandOptions): {
+    command: string;
+    args: string[];
+};
+export declare const INTENT_PACKAGE = "@tanstack/intent";
+export declare function intentCommand(packageManager: PackageManager, args: Array<string>): string;
+export declare function getPackageManagerInstallCommand(packagerManager: PackageManager, pkg?: string, isDev?: boolean): {
+    command: "npm" | "yarn" | "pnpm" | "bun" | "deno";
+    args: string[];
+};
+export declare function packageManagerInstall(environment: Environment, cwd: string, packagerManager: PackageManager, pkg?: string, options?: {
+    updateLockfile?: boolean;
+}): Promise<{
+    stdout: string;
+    failed?: boolean;
+}>;
+export declare function translateExecuteCommand(packageManager: PackageManager, command: {
+    command: string;
+    args?: Array<string>;
+    allowBuilds?: Array<string>;
+}, packageManagerVersion?: string): {
+    command: string;
+    args: Array<string>;
+};
+export declare function packageManagerExecute(environment: Environment, cwd: string, packagerManager: PackageManager, pkg: string, args: Array<string>): Promise<{
+    stdout: string;
+    failed?: boolean;
+}>;

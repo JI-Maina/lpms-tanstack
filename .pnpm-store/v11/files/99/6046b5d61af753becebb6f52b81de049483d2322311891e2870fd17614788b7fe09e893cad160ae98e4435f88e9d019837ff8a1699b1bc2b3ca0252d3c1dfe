@@ -1,0 +1,4 @@
+import type { AddOn, Framework } from './types.js';
+export declare function getAllAddOns(framework: Framework, mode: string, bundlerId?: string, routerOnly?: boolean): Array<AddOn>;
+export declare function finalizeAddOns(framework: Framework, mode: string, chosenAddOnIDs: Array<string>, bundlerId?: string, routerOnly?: boolean): Promise<Array<AddOn>>;
+export declare function populateAddOnOptionsDefaults(chosenAddOns: Array<AddOn>): Record<string, Record<string, any>>;
