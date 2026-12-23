@@ -1,19 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
 import { Building2Icon } from "lucide-react";
 import AddPropertyDialog from "#/components/add-property";
 import DeletePropertyDialog from "#/components/delete-property";
 import EditPropertyDialog from "#/components/edit-property";
 import Login from "#/components/login";
 import { Button } from "#/components/ui/button";
-import db from "#/db";
-import { property } from "#/db/schema";
+import { getProperties } from "#/data/properties";
 import { signOut, useSession } from "#/lib/auth-client";
-
-const getProperties = createServerFn({ method: "GET" }).handler(async () => {
-	const properties = await db.select().from(property);
-	return properties;
-});
 
 export const Route = createFileRoute("/")({
 	loader: async () => {

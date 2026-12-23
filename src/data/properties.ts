@@ -14,6 +14,21 @@ export const createPropertySchema = z.object({
 		.max(100, "Property name must be 100 characters or fewer"),
 });
 
+export const getProperties = createServerFn({ method: "GET" }).handler(
+	async () => {
+		const session = await auth.api.getSession({ headers: getRequestHeaders() });
+
+		if (!session) {
+			return [];
+		}
+
+		return db
+			.select()
+			.from(property)
+			.where(eq(property.ownerId, session.user.id));
+	},
+);
+
 export const createProperty = createServerFn({ method: "POST" })
 	.validator(createPropertySchema)
 	.handler(async ({ data }) => {
