@@ -1,4 +1,0 @@
-//#region src/aws-data-api/pg/codecs.d.ts
-declare const awsDataApiPgCodecs: import("../../pg-core/codecs.js").PgCodecs;
-//#endregion
-export { awsDataApiPgCodecs };

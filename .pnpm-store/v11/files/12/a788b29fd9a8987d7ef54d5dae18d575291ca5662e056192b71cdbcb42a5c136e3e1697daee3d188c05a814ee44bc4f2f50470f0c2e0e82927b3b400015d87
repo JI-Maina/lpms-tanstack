@@ -1,3 +1,0 @@
-import type { CreateAppContext } from './package-attribution.js';
-import type { Environment, Options } from './types.js';
-export declare function createApp(environment: Environment, options: Options, context?: CreateAppContext): Promise<void>;

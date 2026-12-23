@@ -1,2 +1,0 @@
-import type { Options, SerializedOptions } from './types.js';
-export declare const createSerializedOptions: (options: Options) => SerializedOptions;

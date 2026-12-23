@@ -1,2 +1,0 @@
-import { styleText as formatText } from 'node:util';
-export declare function styleText(format: Parameters<typeof formatText>[0], text: string): string;

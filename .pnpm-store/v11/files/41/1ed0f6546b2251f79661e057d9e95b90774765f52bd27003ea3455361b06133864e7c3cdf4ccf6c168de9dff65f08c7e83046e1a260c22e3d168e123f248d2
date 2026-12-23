@@ -1,8 +1,0 @@
-import type { AddOn, BundlerDefinition, Framework, Options } from './types.js';
-export declare const VITE_BUNDLER: BundlerDefinition;
-export declare function getBundlers(framework: Framework): Array<BundlerDefinition>;
-export declare function getDefaultBundler(framework: Framework): BundlerDefinition;
-export declare function resolveBundler(framework: Framework, bundlerId?: string): BundlerDefinition;
-export declare function isAddOnSupportedByBundler(addOn: Pick<AddOn, 'type'>, bundlerId: string): boolean;
-export declare function assertAddOnSupportedByBundler(addOn: Pick<AddOn, 'id' | 'name' | 'type'>, bundlerId: string): void;
-export declare function normalizeAndValidateBundlerOptions(options: Options): Options;

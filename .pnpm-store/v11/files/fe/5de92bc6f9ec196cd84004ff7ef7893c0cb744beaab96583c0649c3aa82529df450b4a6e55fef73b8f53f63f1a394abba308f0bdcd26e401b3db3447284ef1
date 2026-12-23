@@ -1,9 +1,0 @@
-import type { AddOn, DependencyAttribution } from './types.js';
-export interface CreateAppContext {
-    existingProject?: boolean;
-    packageManagerVersion?: string;
-    /** Receives dependency contributions from the rendered add-on manifests. */
-    onAddOnDependencies?: (dependencies: Array<DependencyAttribution>) => void;
-}
-export declare function collectAddOnDependencies(addOn: AddOn, manifest: Record<string, unknown>): Array<DependencyAttribution>;
-export declare function resolveAddOnDependencyVersions(contributions: Array<DependencyAttribution>, unresolved: Record<string, unknown>, resolved: Record<string, unknown>): Array<DependencyAttribution>;

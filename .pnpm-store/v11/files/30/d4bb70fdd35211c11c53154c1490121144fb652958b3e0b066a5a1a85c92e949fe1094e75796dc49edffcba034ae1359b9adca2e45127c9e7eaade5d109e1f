@@ -1,3 +1,0 @@
-import type { Environment } from '@tanstack/create';
-import type { TelemetryClient } from './telemetry.js';
-export declare function createUIEnvironment(appName: string, silent: boolean, getTelemetry?: () => TelemetryClient | undefined): Environment;

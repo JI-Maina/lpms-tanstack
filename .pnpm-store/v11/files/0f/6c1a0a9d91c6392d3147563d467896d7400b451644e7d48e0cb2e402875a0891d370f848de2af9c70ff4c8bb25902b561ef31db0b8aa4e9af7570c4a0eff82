@@ -1,3 +1,0 @@
-import type { FrameworkDefinition } from '../../types.js';
-export declare function createFrameworkDefinition(): FrameworkDefinition;
-export declare function register(): void;

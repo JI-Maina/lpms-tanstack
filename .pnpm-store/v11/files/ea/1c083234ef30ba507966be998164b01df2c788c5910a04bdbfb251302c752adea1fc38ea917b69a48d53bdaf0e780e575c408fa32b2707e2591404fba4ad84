@@ -1,4 +1,0 @@
-//#region src/expo-sqlite/codecs.d.ts
-declare const expoSQLiteCodecs: import("../sqlite-core/codecs.js").SQLiteCodecs;
-//#endregion
-export { expoSQLiteCodecs };

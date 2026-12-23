@@ -1,7 +1,0 @@
-{
-  "dependencies": {
-    "@tanstack/query-db-collection": "latest",
-    "@tanstack/react-db": "latest",
-    "zod": "^4.3.6"
-  }
-}

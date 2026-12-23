@@ -1,2 +1,0 @@
-import type { Environment, Options } from '../types.js';
-export declare function installShadcnComponents(environment: Environment, targetDir: string, options: Options): Promise<void>;

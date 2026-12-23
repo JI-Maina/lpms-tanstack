@@ -1,7 +1,0 @@
-import type { Environment } from './types.js';
-export type { MemoryEnvironmentOutput } from './edge-environment.js';
-export declare function createDefaultEnvironment(cancelSignal?: AbortSignal): Environment;
-export declare function createMemoryEnvironment(returnPathsRelativeTo?: string): {
-    environment: Environment;
-    output: import("./edge-environment.js").MemoryEnvironmentOutput;
-};

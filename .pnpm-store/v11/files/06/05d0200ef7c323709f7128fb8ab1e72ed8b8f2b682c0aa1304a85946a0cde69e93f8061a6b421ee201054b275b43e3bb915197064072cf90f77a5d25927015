@@ -1,4 +1,0 @@
-//#region src/effect-pglite/codecs.d.ts
-declare const effectPgliteCodecs: import("../pg-core/codecs.js").PgCodecs;
-//#endregion
-export { effectPgliteCodecs };

@@ -1,5 +1,0 @@
-import type { AddOn, Framework } from './types.js';
-export declare function getAllAddOns(framework: Framework, mode: string, bundlerId?: string): Array<AddOn>;
-export declare function finalizeAddOns(framework: Framework, mode: string, chosenAddOnIDs: Array<string>, bundlerId?: string): Promise<Array<AddOn>>;
-export declare function populateAddOnOptionsDefaults(chosenAddOns: Array<AddOn>): Record<string, Record<string, unknown>>;
-export declare function loadRemoteAddOn(url: string): Promise<AddOn>;

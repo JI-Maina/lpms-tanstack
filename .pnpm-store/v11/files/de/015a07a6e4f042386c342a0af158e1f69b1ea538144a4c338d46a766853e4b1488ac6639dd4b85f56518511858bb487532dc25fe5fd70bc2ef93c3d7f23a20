@@ -1,9 +1,0 @@
-import type { Options } from '@tanstack/create';
-import type { CliOptions } from './types.js';
-export declare function promptForCreateOptions(cliOptions: CliOptions, { forcedAddOns, forcedDeployment, showDeploymentOptions, defaultFrameworkId, }: {
-    forcedAddOns?: Array<string>;
-    forcedDeployment?: string;
-    showDeploymentOptions?: boolean;
-    defaultFrameworkId?: string;
-}): Promise<Required<Options> | undefined>;
-export declare function promptForAddOns(): Promise<Array<string>>;

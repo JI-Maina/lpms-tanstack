@@ -1,9 +1,0 @@
-import { readMigrationFiles } from "../migrator.js";
-import { migrate as migrate$1 } from "../mysql-core/async/session.js";
-//#region src/mysql2/migrator.ts
-async function migrate(db, config) {
-	const migrations = readMigrationFiles(config);
-	return migrate$1(migrations, db, config);
-}
-//#endregion
-export { migrate };

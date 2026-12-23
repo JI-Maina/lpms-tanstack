@@ -1,5 +1,0 @@
-{
-  "dependencies": {
-    "@tanstack/solid-form": "latest"
-  }
-}

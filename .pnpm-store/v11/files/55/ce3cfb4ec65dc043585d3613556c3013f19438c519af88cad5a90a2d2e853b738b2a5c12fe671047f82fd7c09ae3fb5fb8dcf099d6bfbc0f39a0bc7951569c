@@ -1,4 +1,0 @@
-//#region src/cockroach/codecs.d.ts
-declare const nodeCockroachCodecs: import("../cockroach-core/codecs.js").CockroachCodecs;
-//#endregion
-export { nodeCockroachCodecs };

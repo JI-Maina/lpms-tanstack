@@ -1,6 +1,0 @@
-import { HTTPError, HTTPEvent } from "h3";
-import { InternalHandlerResponse } from "./utils.mjs";
-import { NitroErrorHandler } from "nitro/types";
-declare const errorHandler: NitroErrorHandler;
-export declare function defaultHandler(error: HTTPError, event: HTTPEvent): InternalHandlerResponse;
-export { errorHandler as default };

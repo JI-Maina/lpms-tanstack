@@ -1,7 +1,0 @@
-{
-  "dependencies": {
-    "convex": "^1.32.0",
-    "convex-solidjs": "^0.0.3",
-    "lucide-solid": "^0.577.0"
-  }
-}

@@ -1,4 +1,0 @@
-//#region src/durable-sqlite/codecs.d.ts
-declare const durableSQLiteCodecs: import("../sqlite-core/codecs.js").SQLiteCodecs;
-//#endregion
-export { durableSQLiteCodecs };

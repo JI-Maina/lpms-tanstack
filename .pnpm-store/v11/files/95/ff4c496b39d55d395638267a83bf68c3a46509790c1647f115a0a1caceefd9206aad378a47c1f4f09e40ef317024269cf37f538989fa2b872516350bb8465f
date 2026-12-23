@@ -1,6 +1,0 @@
-{
-  "dependencies": {
-    "@tanstack/solid-store": "latest",
-    "@tanstack/store": "latest"
-  }
-}

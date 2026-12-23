@@ -1,2 +1,0 @@
-import { Cursor as KyselyCursor, KyselyClient, KyselyPool, KyselyPoolOptions, KyselyQueryResult, createPool } from "./kysely.js";
-export { KyselyCursor as Cursor, KyselyCursor, KyselyClient, KyselyPool, KyselyPoolOptions, KyselyQueryResult, createPool };

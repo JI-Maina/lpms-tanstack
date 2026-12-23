@@ -1,2 +1,0 @@
-import type { Environment, Options } from './types.js';
-export declare function createTemplateFile(environment: Environment, options: Options): (file: string, content: string) => Promise<void>;
