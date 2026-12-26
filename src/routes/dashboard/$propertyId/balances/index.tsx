@@ -11,7 +11,7 @@ import PageHeader from "#/components/shared/page-header";
 import Search from "#/components/shared/search";
 import { balancesQueryOptions } from "#/data/querries";
 import { usePropertyScope } from "#/hooks/use-property-scope";
-import { getDebtSummary, getTenantKey } from "#/lib/balances";
+import { getDebtSummary, getTenantKey, getUnitNames } from "#/lib/balances";
 import { formatMoney } from "#/lib/format";
 
 export const Route = createFileRoute("/dashboard/$propertyId/balances/")({
@@ -47,7 +47,7 @@ function BalancesPage() {
 	const filteredBalances = balances.filter(
 		(item) =>
 			(!status || getStatus(item.balance) === status) &&
-			[item.tenantName, item.unit.name, item.property.name]
+			[item.tenantName, getUnitNames(item), item.property.name]
 				.join(" ")
 				.toLowerCase()
 				.includes(normalizedQuery),
@@ -100,7 +100,7 @@ function BalancesPage() {
 						<thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
 							<tr>
 								<th className="px-3 py-2 font-medium">Tenant</th>
-								<th className="px-3 py-2 font-medium">Unit</th>
+								<th className="px-3 py-2 font-medium">Units</th>
 								<th className="px-3 py-2 font-medium">Invoiced</th>
 								<th className="px-3 py-2 font-medium">Paid</th>
 								<th className="px-3 py-2 font-medium">Balance</th>
@@ -120,7 +120,7 @@ function BalancesPage() {
 										)}
 									</td>
 									<td className="px-3 py-2">
-										<p>{item.unit.name}</p>
+										<p>{getUnitNames(item)}</p>
 										<Link
 											to="/dashboard/$propertyId"
 											params={{ propertyId: item.property.id }}

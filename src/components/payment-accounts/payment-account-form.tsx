@@ -8,6 +8,7 @@ import {
 	updatePaymentAccount,
 } from "#/data/payment-accounts";
 import { propertiesQueryOptions } from "#/data/querries";
+import { useUserRole } from "#/hooks/use-can-manage";
 import { getErrorMessage } from "#/lib/errors";
 import type { PaymentAccount } from "#/lib/payment-accounts";
 import {
@@ -57,7 +58,13 @@ export default function PaymentAccountForm({
 	const queryClient = useQueryClient();
 	const [submitError, setSubmitError] = useState<string | null>(null);
 	const { data: properties = [] } = useQuery(propertiesQueryOptions);
-	const canAddToAll = !account && properties.length > 1;
+	const isAdmin = useUserRole() === "admin";
+	// Admins get everyone's properties, but these only go to the same owner's
+	const ownerId = properties.find(({ id }) => id === propertyId)?.ownerId;
+	const hasOtherProperties = properties.some(
+		(property) => property.ownerId === ownerId && property.id !== propertyId,
+	);
+	const canAddToAll = !account && hasOtherProperties;
 
 	const defaultValues: PaymentAccountFormInput = {
 		type: account?.type ?? "paybill",
@@ -180,7 +187,7 @@ export default function PaymentAccountForm({
 								onChange={(event) => field.handleChange(event.target.checked)}
 								className="size-4 shrink-0 accent-primary"
 							/>
-							Also add to my other properties
+							Also add to {isAdmin ? "this owner's" : "my"} other properties
 						</label>
 					)}
 				</form.Field>

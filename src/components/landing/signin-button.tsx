@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { Button } from "#/components/ui/button";
-import { authClient, signOut, useSession } from "#/lib/auth-client";
+import { useSignOut } from "#/hooks/use-sign-out";
+import { authClient, useSession } from "#/lib/auth-client";
 
 export default function SigninButton() {
 	const session = useSession();
+	const signOut = useSignOut();
 
 	if (session.data) {
 		return (
@@ -14,11 +16,7 @@ export default function SigninButton() {
 				>
 					{session.data.user.name}
 				</Link>
-				<Button
-					variant="secondary"
-					size="sm"
-					onClick={async () => await signOut()}
-				>
+				<Button variant="secondary" size="sm" onClick={signOut}>
 					Log Out
 				</Button>
 			</div>

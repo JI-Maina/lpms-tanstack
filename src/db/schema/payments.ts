@@ -1,9 +1,14 @@
 import { sql } from "drizzle-orm";
 import * as t from "drizzle-orm/pg-core";
 import { pgTable } from "drizzle-orm/pg-core";
-
+import { user } from "./accounts";
 import { meterReading, property, unit } from "./properties";
 import { tenant } from "./users";
+
+// The owner or caretaker who added it. Empty for records from before this was
+// kept, or when that person's account is deleted
+const recordedById = () =>
+	t.text("recorded_by_id").references(() => user.id, { onDelete: "set null" });
 
 export const billType = t.pgEnum("bill_type", ["water", "garbage", "parking"]);
 
@@ -96,6 +101,7 @@ export const bill = pgTable(
 			.text("meter_reading_id")
 			.unique("bill_meterReadingId_unique")
 			.references(() => meterReading.id, { onDelete: "cascade" }),
+		recordedById: recordedById(),
 	},
 	(table) => [
 		t.index("bill_unitId_idx").on(table.unitId),
@@ -112,6 +118,7 @@ export const payment = pgTable(
 		amount: t.numeric("amount", { precision: 10, scale: 2 }).notNull(),
 		method: paymentMethod("method").notNull(),
 		receiptNo: t.varchar("receipt_no", { length: 15 }),
+		recordedById: recordedById(),
 		unitId: t
 			.text("unit_id")
 			.notNull()
@@ -137,6 +144,7 @@ export const invoice = pgTable(
 			.numeric("total_amount", { precision: 10, scale: 2 })
 			.notNull(),
 		rentAmount: t.numeric("rent_amount", { precision: 10, scale: 2 }).notNull(),
+		recordedById: recordedById(),
 		unitId: t
 			.text("unit_id")
 			.notNull()

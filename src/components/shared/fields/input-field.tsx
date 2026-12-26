@@ -7,11 +7,13 @@ export function InputField({
 	label,
 	placeholder,
 	type = "text",
+	disabled,
 }: {
 	field: FieldApi;
 	label: string;
 	placeholder?: string;
 	type?: string;
+	disabled?: boolean;
 }) {
 	const isInvalid = !field.state.meta.isValid;
 
@@ -22,6 +24,7 @@ export function InputField({
 				id={field.name}
 				name={field.name}
 				type={type}
+				disabled={disabled}
 				value={field.state.value}
 				onBlur={field.handleBlur}
 				onChange={(event) => field.handleChange(event.target.value as never)}

@@ -6,6 +6,7 @@ import {
 	LandPlotIcon,
 	LayersIcon,
 	ScaleIcon,
+	UserIcon,
 	WalletIcon,
 } from "lucide-react";
 import {
@@ -17,6 +18,7 @@ import {
 	CardTitle,
 } from "#/components/ui/card";
 import type { Property } from "#/db/schema/properties";
+import { useCanManage } from "#/hooks/use-can-manage";
 import { getDebtSummary, type TenantBalance } from "#/lib/balances";
 import { getAccountSummary, type PaymentAccount } from "#/lib/payment-accounts";
 import { cn } from "#/lib/utils";
@@ -24,12 +26,14 @@ import DeletePropertyDialog from "./delete-property";
 import EditPropertyDialog from "./edit-property";
 
 type Props = {
-	property: Property & { units: number };
+	// Only admins get the owner's name
+	property: Property & { units: number; ownerName: string | null };
 	balances: TenantBalance[];
 	accounts: PaymentAccount[];
 };
 
 export default function PropertyCard({ property, balances, accounts }: Props) {
+	const canManage = useCanManage();
 	const debt = getDebtSummary(balances);
 
 	return (
@@ -52,16 +56,24 @@ export default function PropertyCard({ property, balances, accounts }: Props) {
 			</div>
 
 			<CardHeader className="pt-4">
-				<CardTitle className="truncate text-lg font-semibold">
-					{/* The link covers the whole card, so clicking anywhere opens it */}
-					<Link
-						to="/dashboard/$propertyId"
-						params={{ propertyId: property.id }}
-						className="outline-none after:absolute after:inset-0"
-					>
-						{property.name}
-					</Link>
-				</CardTitle>
+				<div className="flex min-w-0 items-center justify-between gap-3">
+					<CardTitle className="truncate text-lg font-semibold">
+						{/* The link covers the whole card, so clicking anywhere opens it */}
+						<Link
+							to="/dashboard/$propertyId"
+							params={{ propertyId: property.id }}
+							className="outline-none after:absolute after:inset-0"
+						>
+							{property.name}
+						</Link>
+					</CardTitle>
+					{property.ownerName && (
+						<CardDescription className="flex max-w-1/2 shrink-0 items-center gap-1.5">
+							<UserIcon className="size-3.5 shrink-0" />
+							<span className="truncate">Owned by {property.ownerName}</span>
+						</CardDescription>
+					)}
+				</div>
 				<CardDescription className="flex items-center gap-1.5">
 					<LandPlotIcon className="size-3.5 shrink-0" />
 					<span className="truncate">
@@ -121,10 +133,12 @@ export default function PropertyCard({ property, balances, accounts }: Props) {
 					<ArrowRightIcon className="size-4 transition-transform group-hover/card:translate-x-0.5" />
 				</span>
 				{/* Above the card link so these stay clickable */}
-				<div className="relative z-10 flex items-center gap-1">
-					<EditPropertyDialog property={property} />
-					<DeletePropertyDialog property={property} />
-				</div>
+				{canManage && (
+					<div className="relative z-10 flex items-center gap-1">
+						<EditPropertyDialog property={property} />
+						<DeletePropertyDialog property={property} />
+					</div>
+				)}
 			</CardFooter>
 		</Card>
 	);

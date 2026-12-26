@@ -56,7 +56,7 @@ export default function TenantHistory({
 							<div className="min-w-0">
 								<p className="font-medium">{entry.label}</p>
 								<p className="text-xs text-muted-foreground">
-									{formatDate(entry.date)}
+									{formatDate(entry.date)} · {entry.unitName}
 								</p>
 							</div>
 							<div className="shrink-0 text-right">

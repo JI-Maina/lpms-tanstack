@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { getSession } from "#/lib/auth.functions";
 import type { InvoiceDraftsInput } from "#/lib/schemas/invoice";
 import { getTenantBalances } from "./balances";
 import { getBills } from "./bills";
@@ -11,6 +12,15 @@ import { getPaymentAccounts } from "./payment-accounts";
 import { getPayments } from "./payments";
 import { getProperties, getProperty } from "./properties";
 import { getAvailableTenants, getTenants } from "./tenants";
+
+// Kept for a few minutes, so opening a page doesn't wait for it. That's only for
+// what the screen shows: the server functions check the session every time.
+// Being signed out isn't kept, or signing in could redirect back and forth
+export const currentUserQueryOptions = queryOptions({
+	queryKey: ["current-user"],
+	queryFn: async () => (await getSession())?.user ?? null,
+	staleTime: (query) => (query.state.data ? 5 * 60_000 : 0),
+});
 
 // Its page always refetches it, because nearly every change affects it
 export const dashboardQueryOptions = queryOptions({
@@ -86,12 +96,13 @@ export const tenantsQueryOptions = (propertyId?: string) =>
 		queryFn: () => getTenants({ data: { propertyId } }),
 	});
 
-// Always refetched on open: assigning tenants or deleting units changes who is available
-export const availableTenantsQueryOptions = queryOptions({
-	queryKey: ["tenants", "available"],
-	queryFn: () => getAvailableTenants(),
-	staleTime: 0,
-});
+// Always refetched on open: assigning tenants or deleting units changes the units they have
+export const availableTenantsQueryOptions = (propertyId: string) =>
+	queryOptions({
+		queryKey: ["tenants", "available", propertyId],
+		queryFn: () => getAvailableTenants({ data: { propertyId } }),
+		staleTime: 0,
+	});
 
 // Always refetched on open: rent, bills and tenants all change what is left to invoice
 export const invoiceDraftsQueryOptions = (input: InvoiceDraftsInput) =>

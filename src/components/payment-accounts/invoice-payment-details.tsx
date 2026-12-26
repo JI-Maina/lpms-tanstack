@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import CopyButton from "#/components/shared/copy-button";
 import { paymentAccountsQueryOptions } from "#/data/querries";
+import { useCanManage } from "#/hooks/use-can-manage";
 import { buildPaymentMessage } from "#/lib/payment-accounts";
 import { FieldError } from "../ui/field";
 import AccountLines from "./account-lines";
@@ -17,6 +18,7 @@ type Props = {
 
 // Rendered inside the invoice dialog: how the tenant can pay it
 export default function InvoicePaymentDetails({ invoice }: Props) {
+	const canManage = useCanManage();
 	const {
 		data: accounts,
 		isPending,
@@ -29,6 +31,14 @@ export default function InvoicePaymentDetails({ invoice }: Props) {
 
 	if (isError) {
 		return <FieldError>Could not load the payment details.</FieldError>;
+	}
+
+	if (accounts.length <= 0 && !canManage) {
+		return (
+			<p className="text-sm text-muted-foreground">
+				No payment details yet. The property's owner can add them.
+			</p>
+		);
 	}
 
 	if (accounts.length <= 0) {

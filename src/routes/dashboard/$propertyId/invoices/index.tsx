@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { ScrollTextIcon } from "lucide-react";
 import { useState } from "react";
 import CreateInvoicesDialog from "#/components/invoices/create-invoices";
@@ -10,8 +10,11 @@ import ViewInvoiceDialog, {
 import AllPropertiesButton from "#/components/shared/all-properties-button";
 import FilterSelect from "#/components/shared/filter-select";
 import PageHeader from "#/components/shared/page-header";
+import PropertyLink from "#/components/shared/property-link";
+import RecordedBy from "#/components/shared/recorded-by";
 import Search from "#/components/shared/search";
 import { invoicesQueryOptions } from "#/data/querries";
+import { useCanManage, useUserRole } from "#/hooks/use-can-manage";
 import { usePropertyScope } from "#/hooks/use-property-scope";
 import { formatMoney, formatMonth } from "#/lib/format";
 import { sumAmounts } from "#/lib/invoices";
@@ -48,6 +51,9 @@ function getSummary(invoices: Invoice[]) {
 }
 
 function InvoicesPage() {
+	const canManage = useCanManage();
+	// The server only sends tenants their own
+	const isTenant = useUserRole() === "tenant";
 	const { scopeId, scopeLabel } = usePropertyScope();
 	const { data: invoices } = useSuspenseQuery(invoicesQueryOptions(scopeId));
 	const [query, setQuery] = useState("");
@@ -82,7 +88,7 @@ function InvoicesPage() {
 					onChange={setQuery}
 					placeholder="Search invoices"
 				/>
-				<CreateInvoicesDialog propertyId={scopeId} />
+				{!isTenant && <CreateInvoicesDialog propertyId={scopeId} />}
 			</PageHeader>
 
 			{invoices.length > 0 && (
@@ -105,7 +111,9 @@ function InvoicesPage() {
 					<ScrollTextIcon className="mb-3 size-8 text-muted-foreground" />
 					<p className="font-medium">No invoices yet</p>
 					<p className="text-sm text-muted-foreground">
-						Create them once the month's meter readings and bills are in.
+						{isTenant
+							? "They appear here once your landlord sends one."
+							: "Create them once the month's meter readings and bills are in."}
 					</p>
 				</div>
 			) : filteredInvoices.length <= 0 ? (
@@ -121,7 +129,7 @@ function InvoicesPage() {
 						<thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
 							<tr>
 								<th className="px-3 py-2 font-medium">Month</th>
-								<th className="px-3 py-2 font-medium">Tenant</th>
+								{!isTenant && <th className="px-3 py-2 font-medium">Tenant</th>}
 								<th className="px-3 py-2 font-medium">Unit</th>
 								<th className="px-3 py-2 font-medium">Rent</th>
 								<th className="px-3 py-2 font-medium">Bills</th>
@@ -134,19 +142,16 @@ function InvoicesPage() {
 								<tr key={invoice.id} className="border-b last:border-0">
 									<td className="px-3 py-2 whitespace-nowrap">
 										{formatMonth(getMonth(invoice))}
+										<RecordedBy name={invoice.recordedBy} />
 									</td>
-									<td className="px-3 py-2 font-medium">
-										{invoice.tenantName}
-									</td>
+									{!isTenant && (
+										<td className="px-3 py-2 font-medium">
+											{invoice.tenantName}
+										</td>
+									)}
 									<td className="px-3 py-2">
 										<p>{invoice.unit.name}</p>
-										<Link
-											to="/dashboard/$propertyId"
-											params={{ propertyId: invoice.property.id }}
-											className="text-xs text-muted-foreground underline-offset-4 hover:underline"
-										>
-											{invoice.property.name}
-										</Link>
+										<PropertyLink property={invoice.property} />
 									</td>
 									<td className="px-3 py-2 whitespace-nowrap">
 										{Number(invoice.rentAmount) > 0
@@ -173,7 +178,7 @@ function InvoicesPage() {
 									<td className="px-3 py-2">
 										<div className="flex items-center justify-end gap-1">
 											<ViewInvoiceDialog invoice={invoice} />
-											<DeleteInvoiceDialog invoice={invoice} />
+											{canManage && <DeleteInvoiceDialog invoice={invoice} />}
 										</div>
 									</td>
 								</tr>

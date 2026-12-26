@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useUserRole } from "#/hooks/use-can-manage";
 import type { DashboardSummary } from "#/lib/dashboard";
 import { formatMoney } from "#/lib/format";
 import { cn } from "#/lib/utils";
@@ -10,9 +11,11 @@ export default function PropertyList({
 }: {
 	properties: DashboardSummary["properties"];
 }) {
+	const isAdmin = useUserRole() === "admin";
+
 	return (
 		<DashboardCard
-			title="Your properties"
+			title="Properties"
 			action={
 				<Button asChild variant="ghost" size="sm">
 					<Link to="/dashboard/properties">All properties</Link>
@@ -42,6 +45,11 @@ export default function PropertyList({
 									>
 										{property.name}
 									</Link>
+									{isAdmin && (
+										<p className="text-xs text-muted-foreground">
+											Owned by {property.ownerName}
+										</p>
+									)}
 								</td>
 								<td className="px-3 py-2 whitespace-nowrap">
 									{property.unitCount > 0

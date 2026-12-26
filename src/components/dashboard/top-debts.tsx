@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import BalanceText from "#/components/balances/balance-text";
 import RecordPaymentDialog from "#/components/balances/record-payment";
-import { getTenantKey, type TenantBalance } from "#/lib/balances";
+import { getTenantKey, getUnitNames, type TenantBalance } from "#/lib/balances";
 import { Button } from "../ui/button";
 import DashboardCard, { EmptyText } from "./dashboard-card";
 
@@ -35,7 +35,7 @@ export default function TopDebts({ debts }: { debts: TenantBalance[] }) {
 							<div className="min-w-0 flex-1">
 								<p className="truncate font-medium">{tenant.tenantName}</p>
 								<p className="truncate text-xs text-muted-foreground">
-									{tenant.unit.name}, {tenant.property.name}
+									{getUnitNames(tenant)} · {tenant.property.name}
 									{tenant.hasMovedOut && " · Moved out"}
 								</p>
 							</div>

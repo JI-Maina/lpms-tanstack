@@ -43,6 +43,8 @@ export const tenantFormSchema = z.object({
 
 // Without a unit, the tenant is created but not placed anywhere yet
 export const createTenantSchema = tenantFormSchema.extend({
+	// Decides whose tenant they are: the owner of this property
+	propertyId: z.string().min(1),
 	unitId: z.string().min(1).optional(),
 });
 

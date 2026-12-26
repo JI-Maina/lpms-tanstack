@@ -7,6 +7,9 @@ import {
 	Scripts,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
+import Loading from "#/components/shared/loading";
+import NotFound from "#/components/shared/not-found";
+import PageError from "#/components/shared/page-error";
 import { TooltipProvider } from "#/components/ui/tooltip";
 import { themeScript } from "#/lib/theme";
 import appCss from "../styles.css?url";
@@ -43,6 +46,9 @@ export const Route = createRootRouteWithContext<{
 		],
 	}),
 	shellComponent: RootDocument,
+	pendingComponent: Loading,
+	errorComponent: PageError,
+	notFoundComponent: NotFound,
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {

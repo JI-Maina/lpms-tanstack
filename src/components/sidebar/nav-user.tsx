@@ -1,18 +1,9 @@
-import { useRouter } from "@tanstack/react-router";
-import {
-	BadgeCheckIcon,
-	BellIcon,
-	ChevronsUpDownIcon,
-	CreditCardIcon,
-	LogOutIcon,
-	SparklesIcon,
-} from "lucide-react";
-import { signOut } from "#/lib/auth-client";
+import { ChevronsUpDownIcon, LogOutIcon } from "lucide-react";
+import { useSignOut } from "#/hooks/use-sign-out";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
-	DropdownMenuGroup,
 	DropdownMenuItem,
 	DropdownMenuLabel,
 	DropdownMenuSeparator,
@@ -35,7 +26,7 @@ export function NavUser({
 	};
 }) {
 	const { isMobile } = useSidebar();
-	const router = useRouter();
+	const signOut = useSignOut();
 	const initials = user.name
 		.split(" ")
 		.filter(Boolean)
@@ -108,12 +99,7 @@ export function NavUser({
 							</DropdownMenuItem>
 						</DropdownMenuGroup>
 						<DropdownMenuSeparator /> */}
-						<DropdownMenuItem
-							onClick={async () => {
-								await signOut();
-								await router.navigate({ to: "/" });
-							}}
-						>
+						<DropdownMenuItem onClick={signOut}>
 							<LogOutIcon />
 							Log out
 						</DropdownMenuItem>

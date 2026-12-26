@@ -5,7 +5,13 @@ import { useState } from "react";
 import AllPropertiesButton from "#/components/shared/all-properties-button";
 import FilterSelect from "#/components/shared/filter-select";
 import PageHeader from "#/components/shared/page-header";
-import { maintenanceQueryOptions, paymentsQueryOptions } from "#/data/querries";
+import TenantStatement from "#/components/statements/tenant-statement";
+import {
+	invoicesQueryOptions,
+	maintenanceQueryOptions,
+	paymentsQueryOptions,
+} from "#/data/querries";
+import { useUserRole } from "#/hooks/use-can-manage";
 import { usePropertyScope } from "#/hooks/use-property-scope";
 import { formatMoney, formatMonth } from "#/lib/format";
 import { getStatements, getStatementTotals } from "#/lib/statements";
@@ -17,13 +23,24 @@ export const Route = createFileRoute("/dashboard/$propertyId/statements/")({
 		const scopeId = deps.all ? undefined : params.propertyId;
 		await Promise.all([
 			context.queryClient.query(paymentsQueryOptions(scopeId)),
-			context.queryClient.query(maintenanceQueryOptions(scopeId)),
+			context.user.role === "tenant"
+				? context.queryClient.query(invoicesQueryOptions(scopeId))
+				: context.queryClient.query(maintenanceQueryOptions(scopeId)),
 		]);
 	},
 	component: StatementsPage,
 });
 
+// Owners see what a property earned, and tenants what they were charged and paid
 function StatementsPage() {
+	return useUserRole() === "tenant" ? (
+		<TenantStatement />
+	) : (
+		<IncomeStatements />
+	);
+}
+
+function IncomeStatements() {
 	const { scopeId, scopeLabel } = usePropertyScope();
 	const { data: payments } = useSuspenseQuery(paymentsQueryOptions(scopeId));
 	const { data: jobs } = useSuspenseQuery(maintenanceQueryOptions(scopeId));

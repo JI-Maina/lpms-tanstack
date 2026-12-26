@@ -13,8 +13,10 @@ import type { MeterReading } from "#/components/bills/reading-form";
 import AllPropertiesButton from "#/components/shared/all-properties-button";
 import FilterSelect from "#/components/shared/filter-select";
 import PageHeader from "#/components/shared/page-header";
+import RecordedBy from "#/components/shared/recorded-by";
 import Search from "#/components/shared/search";
 import { billsQueryOptions, meterReadingsQueryOptions } from "#/data/querries";
+import { useCanManage } from "#/hooks/use-can-manage";
 import { usePropertyScope } from "#/hooks/use-property-scope";
 import { formatDate, formatMoney, formatMonth } from "#/lib/format";
 import { type BillType, billTypeLabels, billTypes } from "#/lib/schemas/bill";
@@ -45,6 +47,7 @@ type Row = {
 	amount: string | null;
 	invoiceId: string | null;
 	tenantName: string | null;
+	recordedBy: string | null;
 	property: { id: string; name: string };
 	unit: { id: string; name: string };
 	reading?: MeterReading;
@@ -63,6 +66,7 @@ function getRows(
 		amount: reading.billAmount,
 		invoiceId: reading.invoiceId,
 		tenantName: reading.tenantName,
+		recordedBy: reading.recordedBy,
 		property: reading.property,
 		unit: reading.unit,
 		reading,
@@ -76,6 +80,7 @@ function getRows(
 			amount: bill.amount,
 			invoiceId: bill.invoiceId,
 			tenantName: bill.tenantName,
+			recordedBy: bill.recordedBy,
 			property: bill.property,
 			unit: bill.unit,
 			bill,
@@ -112,6 +117,7 @@ function getSummary(rows: Row[]) {
 }
 
 function BillsPage() {
+	const canManage = useCanManage();
 	const { scopeId, scopeLabel } = usePropertyScope();
 	const { data: bills } = useSuspenseQuery(billsQueryOptions(scopeId));
 	const { data: readings } = useSuspenseQuery(
@@ -213,6 +219,7 @@ function BillsPage() {
 								<tr key={row.id} className="border-b last:border-0">
 									<td className="px-3 py-2 whitespace-nowrap">
 										{formatDate(row.date)}
+										<RecordedBy name={row.recordedBy} />
 									</td>
 									<td className="px-3 py-2 font-medium">
 										{row.tenantName ?? "Vacant"}
@@ -250,13 +257,15 @@ function BillsPage() {
 											{!row.invoiceId && row.reading && (
 												<>
 													<EditReadingDialog reading={row.reading} />
-													<DeleteReadingDialog reading={row.reading} />
+													{canManage && (
+														<DeleteReadingDialog reading={row.reading} />
+													)}
 												</>
 											)}
 											{!row.invoiceId && row.bill && (
 												<>
 													<EditBillDialog bill={row.bill} />
-													<DeleteBillDialog bill={row.bill} />
+													{canManage && <DeleteBillDialog bill={row.bill} />}
 												</>
 											)}
 										</div>

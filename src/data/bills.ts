@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import db from "#/db";
 import { bill, invoiceBill, property, tenant, unit, user } from "#/db/schema";
@@ -7,15 +7,12 @@ import type { Transaction } from "#/db/transaction";
 import { billFormSchema, updateBillSchema } from "#/lib/schemas/bill";
 import { propertyScopeSchema } from "#/lib/schemas/property";
 import { authFnMiddleware } from "#/middlewares/auth";
+import { managedBy, ownedBy, recorder } from "./access";
 import { getCurrentTenantId } from "./unit-checks";
 
 // A bill the user can still change. It stays locked until the transaction ends,
 // so it can't be put on an invoice in the meantime
-async function lockEditableBill(
-	tx: Transaction,
-	billId: string,
-	ownerId: string,
-) {
+async function lockEditableBill(tx: Transaction, billId: string, access: SQL) {
 	const [found] = await tx
 		.select({
 			unitId: bill.unitId,
@@ -25,7 +22,7 @@ async function lockEditableBill(
 		.from(bill)
 		.innerJoin(unit, eq(bill.unitId, unit.id))
 		.innerJoin(property, eq(unit.propertyId, property.id))
-		.where(and(eq(bill.id, billId), eq(property.ownerId, ownerId)))
+		.where(and(eq(bill.id, billId), access))
 		.for("update", { of: bill });
 
 	if (!found) {
@@ -48,7 +45,7 @@ async function lockEditableBill(
 	return found;
 }
 
-// Bills on one or all of the signed-in user's properties, newest first
+// Bills on one or all of the properties the user works on, newest first
 export const getBills = createServerFn({ method: "GET" })
 	.middleware([authFnMiddleware])
 	.validator(propertyScopeSchema)
@@ -62,6 +59,7 @@ export const getBills = createServerFn({ method: "GET" })
 				meterReadingId: bill.meterReadingId,
 				invoiceId: invoiceBill.invoiceId,
 				tenantName: user.name,
+				recordedBy: recorder.name,
 				property: { id: property.id, name: property.name },
 				unit: { id: unit.id, name: unit.name },
 			})
@@ -71,9 +69,10 @@ export const getBills = createServerFn({ method: "GET" })
 			.innerJoin(tenant, eq(bill.tenantId, tenant.id))
 			.innerJoin(user, eq(tenant.userId, user.id))
 			.leftJoin(invoiceBill, eq(invoiceBill.billId, bill.id))
+			.leftJoin(recorder, eq(bill.recordedById, recorder.id))
 			.where(
 				and(
-					eq(property.ownerId, context.session.user.id),
+					managedBy(context.session.user),
 					data.propertyId ? eq(property.id, data.propertyId) : undefined,
 				),
 			)
@@ -84,7 +83,8 @@ export const createBill = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(billFormSchema)
 	.handler(async ({ data, context }) => {
-		const tenantId = await getCurrentTenantId(data, context.session.user.id);
+		const currentUser = context.session.user;
+		const tenantId = await getCurrentTenantId(data, managedBy(currentUser));
 
 		const [created] = await db
 			.insert(bill)
@@ -95,6 +95,7 @@ export const createBill = createServerFn({ method: "POST" })
 				amount: data.amount,
 				unitId: data.unitId,
 				tenantId,
+				recordedById: currentUser.id,
 			})
 			.returning({ id: bill.id });
 
@@ -105,16 +106,16 @@ export const updateBill = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(updateBillSchema)
 	.handler(async ({ data, context }) => {
-		const ownerId = context.session.user.id;
+		const access = managedBy(context.session.user);
 
 		await db.transaction(async (tx) => {
-			const found = await lockEditableBill(tx, data.id, ownerId);
+			const found = await lockEditableBill(tx, data.id, access);
 
 			// The bill stays with its tenant, even after they move out
 			const tenantId =
 				data.unitId === found.unitId
 					? found.tenantId
-					: await getCurrentTenantId(data, ownerId, tx);
+					: await getCurrentTenantId(data, access, tx);
 
 			await tx
 				.update(bill)
@@ -136,7 +137,7 @@ export const deleteBill = createServerFn({ method: "POST" })
 	.validator(z.object({ id: z.string().min(1) }))
 	.handler(async ({ data, context }) => {
 		await db.transaction(async (tx) => {
-			await lockEditableBill(tx, data.id, context.session.user.id);
+			await lockEditableBill(tx, data.id, ownedBy(context.session.user));
 			await tx.delete(bill).where(eq(bill.id, data.id));
 		});
 

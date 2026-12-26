@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { propertiesQueryOptions } from "#/data/querries";
+import { useCanSwitchProperty } from "#/hooks/use-can-switch-property";
 import {
 	Select,
 	SelectContent,
@@ -15,6 +16,8 @@ const SelectProperty = ({ value }: { value: string }) => {
 	const { propertyId } = useParams({ strict: false });
 	const pathname = useLocation({ select: (location) => location.pathname });
 	const navigate = useNavigate();
+
+	if (!useCanSwitchProperty()) return null;
 
 	function handleChange(newId: string) {
 		// Stay on the same page, but for the new property

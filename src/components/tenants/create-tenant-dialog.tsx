@@ -5,8 +5,11 @@ import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog";
 import TenantForm from "./tenant-form";
 
 export default function CreateTenantDialog({
+	propertyId,
 	onCreated,
 }: {
+	// The new tenant belongs to this property's owner
+	propertyId: string;
 	onCreated?: () => void;
 }) {
 	const [open, setOpen] = useState(false);
@@ -21,6 +24,7 @@ export default function CreateTenantDialog({
 			</DialogTrigger>
 			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
 				<TenantForm
+					propertyId={propertyId}
 					onCancel={() => setOpen(false)}
 					onSaved={() => {
 						setOpen(false);

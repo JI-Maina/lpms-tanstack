@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog";
 import CaretakerForm from "./caretaker-form";
 
 type Props = {
-	property: { id: string; name: string };
+	property: { id: string; name: string; ownerId: string };
 };
 
 export default function PropertyCaretakerModal({ property }: Props) {
@@ -66,6 +66,10 @@ function SelectCaretaker({
 		isPending,
 		isError,
 	} = useQuery(caretakersQueryOptions());
+	// Admins get everyone's caretakers, but only the owner's can be added
+	const ownersCaretakers = caretakers.filter(
+		({ ownerId }) => ownerId === property.ownerId,
+	);
 
 	async function handleAdd(caretakerId: string) {
 		await assignCaretakerToProperty({
@@ -86,7 +90,7 @@ function SelectCaretaker({
 			emptyText="Create a caretaker to add them to this property."
 			submitLabel="Add to Property"
 			// A caretaker can look after more than one property
-			people={caretakers.map(({ properties, ...caretaker }) => ({
+			people={ownersCaretakers.map(({ properties, ...caretaker }) => ({
 				...caretaker,
 				note:
 					properties.length > 0

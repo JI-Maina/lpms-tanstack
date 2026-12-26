@@ -5,6 +5,7 @@ import { useState } from "react";
 import { InputField } from "#/components/shared/fields/input-field";
 import { SelectField } from "#/components/shared/fields/select-field";
 import { createProperty } from "#/data/properties";
+import { useCanManage } from "#/hooks/use-can-manage";
 import { createPropertySchema, propertyTypes } from "#/lib/schemas/property";
 import { Button } from "../ui/button";
 import {
@@ -33,6 +34,7 @@ const emptyProperty = {
 };
 
 export default function AddPropertyDialog() {
+	const canManage = useCanManage();
 	const queryClient = useQueryClient();
 	const [open, setOpen] = useState(false);
 	const [submitError, setSubmitError] = useState<string | null>(null);
@@ -66,6 +68,8 @@ export default function AddPropertyDialog() {
 			setSubmitError(null);
 		}
 	}
+
+	if (!canManage) return null;
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>

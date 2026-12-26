@@ -12,6 +12,7 @@ import FilterSelect from "#/components/shared/filter-select";
 import PageHeader from "#/components/shared/page-header";
 import Search from "#/components/shared/search";
 import { maintenanceQueryOptions } from "#/data/querries";
+import { useCanManage } from "#/hooks/use-can-manage";
 import { usePropertyScope } from "#/hooks/use-property-scope";
 import { formatDate, formatMoney } from "#/lib/format";
 import {
@@ -54,6 +55,7 @@ function getSummary(jobs: Maintenance[]) {
 }
 
 function MaintenancePage() {
+	const canManage = useCanManage();
 	const { scopeId, scopeLabel } = usePropertyScope();
 	const { data: jobs } = useSuspenseQuery(maintenanceQueryOptions(scopeId));
 	const [query, setQuery] = useState("");
@@ -162,7 +164,9 @@ function MaintenancePage() {
 									<td className="px-3 py-2">
 										<div className="flex items-center justify-end gap-1">
 											<EditMaintenanceDialog maintenance={job} />
-											<DeleteMaintenanceDialog maintenance={job} />
+											{canManage && (
+												<DeleteMaintenanceDialog maintenance={job} />
+											)}
 										</div>
 									</td>
 								</tr>

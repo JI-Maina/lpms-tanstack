@@ -1,4 +1,4 @@
-import type { TenantBalance } from "./balances";
+import { countTenants, type TenantBalance } from "./balances";
 import { getInvoiceKey, shiftMonth, sumAmounts } from "./invoices";
 
 const CHART_MONTHS = 6;
@@ -21,7 +21,12 @@ export type AttentionItem = {
 type DashboardInput = {
 	// YYYY-MM
 	month: string;
-	properties: { id: string; name: string; waterRate: string | null }[];
+	properties: {
+		id: string;
+		name: string;
+		waterRate: string | null;
+		ownerName: string;
+	}[];
 	units: {
 		id: string;
 		propertyId: string;
@@ -123,7 +128,7 @@ export function buildDashboard({
 		invoiceCount: invoices.length,
 		received: sumAmounts(receivedThisMonth.map(({ total }) => total)),
 		owed: sumAmounts(debts.map(({ balance }) => balance)),
-		debtCount: debts.length,
+		debtCount: countTenants(debts),
 		unitCount: units.length,
 		occupiedCount: occupied.length,
 		vacantRent: sumAmounts(vacant.map(({ rent }) => rent)),
@@ -131,9 +136,10 @@ export function buildDashboard({
 		// The biggest are already first
 		topDebts: debts.slice(0, TOP_DEBTS),
 		properties: properties
-			.map(({ id, name }) => ({
+			.map(({ id, name, ownerName }) => ({
 				id,
 				name,
+				ownerName,
 				unitCount: units.filter(({ propertyId }) => propertyId === id).length,
 				occupiedCount: occupied.filter(({ propertyId }) => propertyId === id)
 					.length,

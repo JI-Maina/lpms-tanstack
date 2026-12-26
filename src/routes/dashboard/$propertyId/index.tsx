@@ -22,6 +22,7 @@ import {
 	paymentAccountsQueryOptions,
 	propertyQueryOptions,
 } from "#/data/querries";
+import { useCanManage } from "#/hooks/use-can-manage";
 import { getDebtSummary } from "#/lib/balances";
 
 export const Route = createFileRoute("/dashboard/$propertyId/")({
@@ -32,28 +33,8 @@ export const Route = createFileRoute("/dashboard/$propertyId/")({
 			context.queryClient.query(paymentAccountsQueryOptions(params.propertyId)),
 		]);
 	},
-	errorComponent: PropertyDetailsError,
 	component: PropertyDetailsPage,
 });
-
-function PropertyDetailsError() {
-	return (
-		<main className="flex flex-col gap-4 px-4 py-6 md:px-6">
-			<Button asChild variant="ghost" size="sm" className="-ml-2 w-fit">
-				<Link to="/dashboard/properties">
-					<ArrowLeftIcon />
-					Back to properties
-				</Link>
-			</Button>
-			<div className="rounded-xl border border-dashed px-4 py-16 text-center">
-				<p className="font-medium">Property not found</p>
-				<p className="text-sm text-muted-foreground">
-					This property may have been deleted or you do not have access to it.
-				</p>
-			</div>
-		</main>
-	);
-}
 
 function formatUnitType(type: string) {
 	return type
@@ -71,6 +52,7 @@ function getTenantLabel(unit: {
 }
 
 function PropertyDetailsPage() {
+	const canManage = useCanManage();
 	const { propertyId } = Route.useParams();
 	const { data: property } = useSuspenseQuery(propertyQueryOptions(propertyId));
 	const { data: balances } = useSuspenseQuery(balancesQueryOptions(propertyId));
@@ -124,7 +106,7 @@ function PropertyDetailsPage() {
 											{property.caretaker?.name || "None"}
 										</span>
 									</span>
-									{property.caretaker ? (
+									{!canManage ? null : property.caretaker ? (
 										<RemoveCaretakerModal
 											caretaker={property.caretaker}
 											property={property}

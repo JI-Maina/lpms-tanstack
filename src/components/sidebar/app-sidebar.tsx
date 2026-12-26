@@ -23,7 +23,9 @@ import ThemeSwitcher from "#/components/shared/theme-switcher";
 import { NavMain } from "#/components/sidebar/nav-main";
 import { NavSecondary } from "#/components/sidebar/nav-secondary";
 import { NavUser } from "#/components/sidebar/nav-user";
+import { useUserRole } from "#/hooks/use-can-manage";
 import { useSession } from "#/lib/auth-client";
+import { canOpenPage } from "#/lib/roles";
 import {
 	Sidebar,
 	SidebarContent,
@@ -96,10 +98,10 @@ const data = {
 	],
 };
 
-function getPropertyNav(propertyId: string) {
+function getPropertyNav(propertyId: string, role?: string | null) {
 	const url = `/dashboard/${propertyId}`;
 
-	return [
+	const items = [
 		{ title: "Overview", url, exact: true, icon: <Building2Icon /> },
 		{ title: "Tenants", url: `${url}/tenants`, icon: <UsersIcon /> },
 		{ title: "Caretakers", url: `${url}/caretakers`, icon: <UserCogIcon /> },
@@ -108,8 +110,16 @@ function getPropertyNav(propertyId: string) {
 		{ title: "Invoices", url: `${url}/invoices`, icon: <ScrollTextIcon /> },
 		{ title: "Payments", url: `${url}/payments`, icon: <WalletIcon /> },
 		{ title: "Balances", url: `${url}/balances`, icon: <ScaleIcon /> },
-		{ title: "Statements", url: `${url}/statements`, icon: <FileTextIcon /> },
+		{
+			title: role === "tenant" ? "Statement" : "Statements",
+			url: `${url}/statements`,
+			icon: <FileTextIcon />,
+		},
 	];
+
+	return items.filter((item) =>
+		canOpenPage(role, item.url.slice(url.length + 1)),
+	);
 }
 
 export function AppSidebar({
@@ -118,6 +128,7 @@ export function AppSidebar({
 }: React.ComponentProps<typeof Sidebar> & { propertyId?: string }) {
 	const { data: session } = useSession();
 	const user = session?.user;
+	const role = useUserRole();
 
 	return (
 		<Sidebar variant="inset" {...props}>
@@ -141,8 +152,15 @@ export function AppSidebar({
 				</SidebarMenu>
 			</SidebarHeader>
 			<SidebarContent>
-				<NavMain items={data.navMain} />
-				{propertyId ? <NavMain items={getPropertyNav(propertyId)} /> : null}
+				<NavMain
+					items={data.navMain.filter(
+						// Tenants go straight to their own records
+						({ url }) => role !== "tenant" || url === "/dashboard",
+					)}
+				/>
+				{propertyId ? (
+					<NavMain items={getPropertyNav(propertyId, role)} />
+				) : null}
 				{/* <NavProjects projects={data.projects} /> */}
 				<NavSecondary items={data.navSecondary} className="mt-auto" />
 			</SidebarContent>

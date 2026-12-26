@@ -1,0 +1,244 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "40f61e0c-57e4-4923-ac70-c9a4661f5782",
+  "prevIds": [
+    "d3772c51-2e92-4d64-858e-e61715adf4d2"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bill",
+        "recorded_by_id"
+      ],
+      "writes": [
+        "s|col|public.bill.recorded_by_id",
+        "n|col|public.bill.recorded_by_id",
+        "e|col|public.bill.recorded_by_id"
+      ],
+      "reads": [
+        "n|tbl|public.bill",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "invoice",
+        "recorded_by_id"
+      ],
+      "writes": [
+        "s|col|public.invoice.recorded_by_id",
+        "n|col|public.invoice.recorded_by_id",
+        "e|col|public.invoice.recorded_by_id"
+      ],
+      "reads": [
+        "n|tbl|public.invoice",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "payment",
+        "recorded_by_id"
+      ],
+      "writes": [
+        "s|col|public.payment.recorded_by_id",
+        "n|col|public.payment.recorded_by_id",
+        "e|col|public.payment.recorded_by_id"
+      ],
+      "reads": [
+        "n|tbl|public.payment",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bill"
+      ],
+      "writes": [
+        "s|fk|public.bill.bill_recorded_by_id_user_id_fkey",
+        "n|fk|public.bill.bill_recorded_by_id_user_id_fkey",
+        "e|fk|public.bill.bill_recorded_by_id_user_id_fkey",
+        "n|con|public.bill.bill_recorded_by_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bill",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.bill.recorded_by_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "invoice"
+      ],
+      "writes": [
+        "s|fk|public.invoice.invoice_recorded_by_id_user_id_fkey",
+        "n|fk|public.invoice.invoice_recorded_by_id_user_id_fkey",
+        "e|fk|public.invoice.invoice_recorded_by_id_user_id_fkey",
+        "n|con|public.invoice.invoice_recorded_by_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.invoice",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.invoice.recorded_by_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "payment"
+      ],
+      "writes": [
+        "s|fk|public.payment.payment_recorded_by_id_user_id_fkey",
+        "n|fk|public.payment.payment_recorded_by_id_user_id_fkey",
+        "e|fk|public.payment.payment_recorded_by_id_user_id_fkey",
+        "n|con|public.payment.payment_recorded_by_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.payment",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.payment.recorded_by_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill",
+        "name": "recorded_by_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "invoice",
+        "name": "recorded_by_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment",
+        "name": "recorded_by_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill",
+        "name": "bill_recorded_by_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "recorded_by_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "invoice",
+        "name": "invoice_recorded_by_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "recorded_by_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment",
+        "name": "payment_recorded_by_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "recorded_by_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

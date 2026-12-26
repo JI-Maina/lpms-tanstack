@@ -35,6 +35,7 @@ export type Bill = {
 	billDate: string;
 	amount: string;
 	tenantName: string;
+	recordedBy: string | null;
 	property: { id: string; name: string };
 	unit: { id: string; name: string };
 };

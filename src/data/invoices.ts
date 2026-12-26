@@ -1,11 +1,23 @@
 import { createServerFn } from "@tanstack/react-start";
-import { and, asc, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	inArray,
+	isNull,
+	lt,
+	type SQL,
+	sql,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import db from "#/db";
 import {
 	bill,
 	invoice,
 	invoiceBill,
+	meterReading,
 	property,
 	tenant,
 	unit,
@@ -13,10 +25,10 @@ import {
 } from "#/db/schema";
 import type { Transaction } from "#/db/transaction";
 import {
+	addInvoicedBills,
 	buildInvoiceDrafts,
 	getInvoiceKey,
 	getNextMonthStart,
-	type InvoiceLine,
 } from "#/lib/invoices";
 import {
 	createInvoicesSchema,
@@ -24,11 +36,20 @@ import {
 } from "#/lib/schemas/invoice";
 import { propertyScopeSchema } from "#/lib/schemas/property";
 import { authFnMiddleware } from "#/middlewares/auth";
+import {
+	canSeeRecord,
+	getRecorderColumn,
+	managedBy,
+	ownedBy,
+	recorder,
+} from "./access";
+
+const earlierReading = alias(meterReading, "earlier_reading");
 
 type Connection = Pick<Transaction, "select">;
 
 type DraftScope = {
-	ownerId: string;
+	access: SQL;
 	billingMonth: string;
 	propertyId?: string;
 	unitIds?: string[];
@@ -41,9 +62,9 @@ const partyColumns = {
 	unit: { id: unit.id, name: unit.name },
 };
 
-function isInScope({ ownerId, propertyId, unitIds }: DraftScope) {
+function isInScope({ access, propertyId, unitIds }: DraftScope) {
 	return and(
-		eq(property.ownerId, ownerId),
+		access,
 		propertyId ? eq(property.id, propertyId) : undefined,
 		unitIds ? inArray(unit.id, unitIds) : undefined,
 	);
@@ -108,7 +129,7 @@ export const getInvoiceDrafts = createServerFn({ method: "GET" })
 	.validator(invoiceDraftsSchema)
 	.handler(async ({ data, context }) => {
 		const scope = {
-			ownerId: context.session.user.id,
+			access: managedBy(context.session.user),
 			billingMonth: data.billingMonth,
 			propertyId: data.propertyId,
 			unitIds: data.unitId ? [data.unitId] : undefined,
@@ -127,7 +148,7 @@ export const createInvoices = createServerFn({ method: "POST" })
 	.validator(createInvoicesSchema)
 	.handler(async ({ data, context }) => {
 		const scope = {
-			ownerId: context.session.user.id,
+			access: managedBy(context.session.user),
 			billingMonth: data.billingMonth,
 			unitIds: data.invoices.map((item) => item.unitId),
 		};
@@ -176,6 +197,7 @@ export const createInvoices = createServerFn({ method: "POST" })
 					totalAmount: draft.totalAmount,
 					unitId: draft.unit.id,
 					tenantId: draft.tenantId,
+					recordedById: context.session.user.id,
 				});
 
 				if (draft.bills.length > 0) {
@@ -189,13 +211,31 @@ export const createInvoices = createServerFn({ method: "POST" })
 		return { count: data.invoices.length };
 	});
 
-// Invoices on one or all of the signed-in user's properties, newest month first
+// Where the meter counted on from, for a query with a water bill's reading
+function selectPreviousReading() {
+	return db
+		.select({
+			value: sql`coalesce(${earlierReading.newMeterStart}, ${earlierReading.reading})`,
+		})
+		.from(earlierReading)
+		.where(
+			and(
+				eq(earlierReading.unitId, meterReading.unitId),
+				lt(earlierReading.readingDate, meterReading.readingDate),
+			),
+		)
+		.orderBy(desc(earlierReading.readingDate))
+		.limit(1);
+}
+
+// Invoices on one or all of the user's properties, newest month first. Tenants
+// only get their own
 export const getInvoices = createServerFn({ method: "GET" })
 	.middleware([authFnMiddleware])
 	.validator(propertyScopeSchema)
 	.handler(async ({ data, context }) => {
 		const inScope = and(
-			eq(property.ownerId, context.session.user.id),
+			canSeeRecord(context.session.user),
 			data.propertyId ? eq(property.id, data.propertyId) : undefined,
 		);
 
@@ -207,6 +247,7 @@ export const getInvoices = createServerFn({ method: "GET" })
 					billingMonth: invoice.billingMonth,
 					rentAmount: invoice.rentAmount,
 					totalAmount: invoice.totalAmount,
+					recordedBy: getRecorderColumn(context.session.user),
 					...partyColumns,
 				})
 				.from(invoice)
@@ -214,6 +255,7 @@ export const getInvoices = createServerFn({ method: "GET" })
 				.innerJoin(property, eq(unit.propertyId, property.id))
 				.innerJoin(tenant, eq(invoice.tenantId, tenant.id))
 				.innerJoin(user, eq(tenant.userId, user.id))
+				.leftJoin(recorder, eq(invoice.recordedById, recorder.id))
 				.where(inScope)
 				.orderBy(
 					desc(invoice.billingMonth),
@@ -229,27 +271,24 @@ export const getInvoices = createServerFn({ method: "GET" })
 						type: bill.type,
 						billDate: bill.billDate,
 						amount: bill.amount,
+						// Only for water, to show how the amount was worked out
+						reading: meterReading.reading,
+						previousReading: sql<string | null>`(${selectPreviousReading()})`,
+						waterRate: meterReading.waterRate,
 					},
 				})
 				.from(invoiceBill)
 				.innerJoin(bill, eq(invoiceBill.billId, bill.id))
-				.innerJoin(unit, eq(bill.unitId, unit.id))
+				.innerJoin(invoice, eq(invoiceBill.invoiceId, invoice.id))
+				.innerJoin(unit, eq(invoice.unitId, unit.id))
 				.innerJoin(property, eq(unit.propertyId, property.id))
+				.innerJoin(tenant, eq(invoice.tenantId, tenant.id))
+				.leftJoin(meterReading, eq(bill.meterReadingId, meterReading.id))
 				.where(inScope)
 				.orderBy(asc(bill.billDate), asc(bill.id)),
 		]);
 
-		const billsByInvoice = new Map<string, InvoiceLine[]>();
-		for (const line of lines) {
-			const bills = billsByInvoice.get(line.invoiceId) ?? [];
-			bills.push(line.bill);
-			billsByInvoice.set(line.invoiceId, bills);
-		}
-
-		return invoices.map((item) => ({
-			...item,
-			bills: billsByInvoice.get(item.id) ?? [],
-		}));
+		return addInvoicedBills(invoices, lines);
 	});
 
 // Its bills are kept, and can be changed or invoiced again
@@ -261,7 +300,7 @@ export const deleteInvoice = createServerFn({ method: "POST" })
 			.select({ id: unit.id })
 			.from(unit)
 			.innerJoin(property, eq(unit.propertyId, property.id))
-			.where(eq(property.ownerId, context.session.user.id));
+			.where(ownedBy(context.session.user));
 
 		const [deleted] = await db
 			.delete(invoice)

@@ -5,6 +5,7 @@ import { InputField } from "#/components/shared/fields/input-field";
 import { SelectField } from "#/components/shared/fields/select-field";
 import type { MenuDialogProps } from "#/components/shared/menu-dialog-props";
 import { updateUnit } from "#/data/units";
+import { useCanManage } from "#/hooks/use-can-manage";
 import { unitTypes, updateUnitSchema } from "#/lib/schemas/unit";
 import { Button } from "../ui/button";
 import {
@@ -72,6 +73,7 @@ function EditUnitForm({
 	propertyId: string;
 	onSaved: () => void;
 }) {
+	const canManage = useCanManage();
 	const queryClient = useQueryClient();
 	const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -104,7 +106,11 @@ function EditUnitForm({
 				]);
 			} catch (error) {
 				console.error(error);
-				setSubmitError("Could not save the unit. Please try again.");
+				setSubmitError(
+					error instanceof Error
+						? error.message
+						: "Could not save the unit. Please try again.",
+				);
 				return;
 			}
 
@@ -144,11 +150,23 @@ function EditUnitForm({
 			<div className="grid grid-cols-2 gap-3">
 				<form.Field name="deposit">
 					{(field) => (
-						<InputField field={field} label="Deposit" type="number" />
+						<InputField
+							field={field}
+							label={canManage ? "Deposit" : "Deposit (set by the owner)"}
+							type="number"
+							disabled={!canManage}
+						/>
 					)}
 				</form.Field>
 				<form.Field name="rent">
-					{(field) => <InputField field={field} label="Rent" type="number" />}
+					{(field) => (
+						<InputField
+							field={field}
+							label={canManage ? "Rent" : "Rent (set by the owner)"}
+							type="number"
+							disabled={!canManage}
+						/>
+					)}
 				</form.Field>
 			</div>
 

@@ -35,6 +35,7 @@ export default function TenantForm({
 }: {
 	tenant?: EditableTenant;
 	unit?: { id: string; name: string };
+	// Needed to create a tenant, who belongs to this property's owner
 	propertyId?: string;
 	onCancel: () => void;
 	onSaved: () => void;
@@ -59,8 +60,10 @@ export default function TenantForm({
 			try {
 				if (tenant) {
 					await updateTenant({ data: { id: tenant.id, ...value } });
-				} else {
-					await createTenant({ data: { unitId: unit?.id, ...value } });
+				} else if (propertyId) {
+					await createTenant({
+						data: { propertyId, unitId: unit?.id, ...value },
+					});
 				}
 
 				await Promise.all([
@@ -69,10 +72,9 @@ export default function TenantForm({
 					queryClient.invalidateQueries({ queryKey: ["bills"] }),
 					queryClient.invalidateQueries({ queryKey: ["invoices"] }),
 					queryClient.invalidateQueries({ queryKey: ["balances"] }),
+					// All of them, because a tenant can have units on several properties
 					propertyId &&
-						queryClient.invalidateQueries({
-							queryKey: ["properties", propertyId],
-						}),
+						queryClient.invalidateQueries({ queryKey: ["properties"] }),
 				]);
 			} catch (error) {
 				console.error(error);

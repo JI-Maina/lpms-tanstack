@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { WalletIcon } from "lucide-react";
 import { useState } from "react";
 import AddPaymentDialog from "#/components/payments/add-payment";
@@ -9,8 +9,11 @@ import type { Payment } from "#/components/payments/payment-form";
 import AllPropertiesButton from "#/components/shared/all-properties-button";
 import FilterSelect from "#/components/shared/filter-select";
 import PageHeader from "#/components/shared/page-header";
+import PropertyLink from "#/components/shared/property-link";
+import RecordedBy from "#/components/shared/recorded-by";
 import Search from "#/components/shared/search";
 import { paymentsQueryOptions } from "#/data/querries";
+import { useCanManage, useUserRole } from "#/hooks/use-can-manage";
 import { usePropertyScope } from "#/hooks/use-property-scope";
 import { formatDate, formatMoney, formatMonth } from "#/lib/format";
 import {
@@ -54,6 +57,9 @@ function getSummary(payments: Payment[]) {
 }
 
 function PaymentsPage() {
+	const canManage = useCanManage();
+	// The server only sends tenants their own
+	const isTenant = useUserRole() === "tenant";
 	const { scopeId, scopeLabel } = usePropertyScope();
 	const { data: payments } = useSuspenseQuery(paymentsQueryOptions(scopeId));
 	const [query, setQuery] = useState("");
@@ -96,7 +102,7 @@ function PaymentsPage() {
 					onChange={setQuery}
 					placeholder="Search payments"
 				/>
-				<AddPaymentDialog propertyId={scopeId} />
+				{!isTenant && <AddPaymentDialog propertyId={scopeId} />}
 			</PageHeader>
 
 			{payments.length > 0 && (
@@ -126,7 +132,9 @@ function PaymentsPage() {
 					<WalletIcon className="mb-3 size-8 text-muted-foreground" />
 					<p className="font-medium">No payments yet</p>
 					<p className="text-sm text-muted-foreground">
-						Record the first payment from a tenant.
+						{isTenant
+							? "They appear here once your landlord records one."
+							: "Record the first payment from a tenant."}
 					</p>
 				</div>
 			) : filteredPayments.length <= 0 ? (
@@ -142,12 +150,14 @@ function PaymentsPage() {
 						<thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
 							<tr>
 								<th className="px-3 py-2 font-medium">Date</th>
-								<th className="px-3 py-2 font-medium">Tenant</th>
+								{!isTenant && <th className="px-3 py-2 font-medium">Tenant</th>}
 								<th className="px-3 py-2 font-medium">Unit</th>
 								<th className="px-3 py-2 font-medium">Payment for</th>
 								<th className="px-3 py-2 font-medium">Method</th>
 								<th className="px-3 py-2 font-medium">Amount</th>
-								<th className="px-3 py-2 text-right font-medium">Actions</th>
+								{canManage && (
+									<th className="px-3 py-2 text-right font-medium">Actions</th>
+								)}
 							</tr>
 						</thead>
 						<tbody>
@@ -155,19 +165,16 @@ function PaymentsPage() {
 								<tr key={payment.id} className="border-b last:border-0">
 									<td className="px-3 py-2 whitespace-nowrap">
 										{formatDate(payment.paymentDate)}
+										<RecordedBy name={payment.recordedBy} />
 									</td>
-									<td className="px-3 py-2 font-medium">
-										{payment.tenantName ?? "—"}
-									</td>
+									{!isTenant && (
+										<td className="px-3 py-2 font-medium">
+											{payment.tenantName ?? "—"}
+										</td>
+									)}
 									<td className="px-3 py-2">
 										<p>{payment.unit.name}</p>
-										<Link
-											to="/dashboard/$propertyId"
-											params={{ propertyId: payment.property.id }}
-											className="text-xs text-muted-foreground underline-offset-4 hover:underline"
-										>
-											{payment.property.name}
-										</Link>
+										<PropertyLink property={payment.property} />
 									</td>
 									<td className="px-3 py-2">
 										{paymentTypeLabels[payment.paymentFor]}
@@ -183,12 +190,14 @@ function PaymentsPage() {
 									<td className="px-3 py-2 font-medium whitespace-nowrap">
 										{formatMoney(Number(payment.amount))}
 									</td>
-									<td className="px-3 py-2">
-										<div className="flex items-center justify-end gap-1">
-											<EditPaymentDialog payment={payment} />
-											<DeletePaymentDialog payment={payment} />
-										</div>
-									</td>
+									{canManage && (
+										<td className="px-3 py-2">
+											<div className="flex items-center justify-end gap-1">
+												<EditPaymentDialog payment={payment} />
+												<DeletePaymentDialog payment={payment} />
+											</div>
+										</td>
+									)}
 								</tr>
 							))}
 						</tbody>

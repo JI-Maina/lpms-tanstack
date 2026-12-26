@@ -4,6 +4,10 @@ import {
 	redirect,
 	useMatchRoute,
 } from "@tanstack/react-router";
+import CompleteProfile from "#/components/profile/complete-profile";
+import Loading from "#/components/shared/loading";
+import NotFound from "#/components/shared/not-found";
+import PageError from "#/components/shared/page-error";
 import SelectProperty from "#/components/shared/select-property";
 import { AppSidebar } from "#/components/sidebar/app-sidebar";
 import {
@@ -20,33 +24,46 @@ import {
 	SidebarProvider,
 	SidebarTrigger,
 } from "#/components/ui/sidebar";
-import { propertiesQueryOptions } from "#/data/querries";
+import {
+	currentUserQueryOptions,
+	propertiesQueryOptions,
+} from "#/data/querries";
 import { useCurrentProperty } from "#/hooks/use-current-property";
-import { getSession } from "#/lib/auth.functions";
 
 export const Route = createFileRoute("/dashboard")({
-	beforeLoad: async ({ location }) => {
-		const session = await getSession();
-		if (!session) {
+	beforeLoad: async ({ context, location }) => {
+		const user = await context.queryClient.query(currentUserQueryOptions);
+		if (!user) {
 			throw redirect({
 				to: "/login",
 				search: { redirect: location.href },
 			});
 		}
 
-		return { user: session.user };
+		return { user };
 	},
 	loader: async ({ context }) => {
 		await context.queryClient.ensureQueryData(propertiesQueryOptions);
 	},
 	component: RouteComponent,
+	// Loading and errors here are for the layout itself, before there is a
+	// sidebar. The pages inside it use the router's defaults
+	pendingComponent: Loading,
+	errorComponent: PageError,
+	notFoundComponent: NotFound,
 });
 
 function RouteComponent() {
+	const { user } = Route.useRouteContext();
 	const property = useCurrentProperty();
 	const matchRoute = useMatchRoute();
 	// The dashboard itself is about every property, so there is none to choose
 	const isDashboard = Boolean(matchRoute({ to: "/dashboard" }));
+
+	// After a first sign-in with Google, both can be missing
+	if (!user.role || !user.phoneNumber) {
+		return <CompleteProfile user={user} />;
+	}
 
 	return (
 		<SidebarProvider>

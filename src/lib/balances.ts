@@ -4,8 +4,10 @@ import { type PaymentMethod, paymentMethodLabels } from "./schemas/payment";
 
 // What a tenant owes on one property: every invoice so far, minus everything
 // they paid for rent and bills. Deposits don't count
-export type TenantBalance = TenantUnit & {
-	// The unit is then the last one they were invoiced for
+export type TenantBalance = Omit<TenantUnit, "unit"> & {
+	// Every unit they live in now on the property
+	units: TenantUnit["unit"][];
+	// The only unit is then the last one they were invoiced for
 	hasMovedOut: boolean;
 	invoiced: string;
 	paid: string;
@@ -14,6 +16,10 @@ export type TenantBalance = TenantUnit & {
 };
 
 type UnitTotal = TenantUnit & { total: string };
+
+export function getUnitNames({ units }: Pick<TenantBalance, "units">) {
+	return units.map(({ name }) => name).join(", ");
+}
 
 export function getTenantKey(propertyId: string, tenantId: string) {
 	return `${propertyId}:${tenantId}`;
@@ -28,7 +34,10 @@ export function buildBalances(
 ): TenantBalance[] {
 	const entries = new Map<
 		string,
-		TenantUnit & { hasMovedOut: boolean; invoiced: string[]; paid: string[] }
+		Pick<
+			TenantBalance,
+			"tenantId" | "tenantName" | "property" | "units" | "hasMovedOut"
+		> & { invoiced: string[]; paid: string[] }
 	>();
 
 	function getEntry(
@@ -40,7 +49,7 @@ export function buildBalances(
 			tenantId,
 			tenantName,
 			property,
-			unit,
+			units: hasMovedOut ? [unit] : [],
 			hasMovedOut,
 			invoiced: [],
 			paid: [],
@@ -49,8 +58,10 @@ export function buildBalances(
 		return entry;
 	}
 
-	// First, so that tenants are listed with the unit they live in now
-	for (const resident of residents) getEntry(resident, false);
+	// First, so that tenants are listed with the units they live in now
+	for (const resident of residents) {
+		getEntry(resident, false).units.push(resident.unit);
+	}
 	for (const item of invoiced) getEntry(item, true).invoiced.push(item.total);
 	for (const item of paid) getEntry(item, true).paid.push(item.total);
 
@@ -61,6 +72,9 @@ export function buildBalances(
 
 			return {
 				...entry,
+				units: entry.units.sort((a, b) =>
+					a.name.localeCompare(b.name, undefined, { numeric: true }),
+				),
 				invoiced: invoicedTotal,
 				paid: paidTotal,
 				balance: sumAmounts([invoicedTotal, `-${paidTotal}`]),
@@ -73,16 +87,22 @@ export function buildBalances(
 		);
 }
 
+// Someone can have a balance on more than one property
+export function countTenants(items: { tenantId: string }[]) {
+	return new Set(items.map(({ tenantId }) => tenantId)).size;
+}
+
 // Only counts what is owed: one tenant's credit doesn't pay another's debt
 export function getDebtSummary(balances: TenantBalance[]) {
 	const debts = balances.filter(({ balance }) => Number(balance) > 0);
 	const total = Number(sumAmounts(debts.map(({ balance }) => balance)));
+	const tenantCount = countTenants(debts);
 
 	return {
 		hasDebt: debts.length > 0,
 		text:
 			debts.length > 0
-				? `${formatMoney(total)} owed by ${debts.length === 1 ? "1 tenant" : `${debts.length} tenants`}`
+				? `${formatMoney(total)} owed by ${tenantCount === 1 ? "1 tenant" : `${tenantCount} tenants`}`
 				: "Nothing owed",
 	};
 }
@@ -92,6 +112,7 @@ export type HistoryEntry = {
 	type: "invoice" | "payment";
 	date: string;
 	label: string;
+	unitName: string;
 	amount: string;
 	// What the tenant owed after this
 	balance: string;
@@ -104,6 +125,7 @@ export function buildHistory(
 		invoiceDate: string;
 		billingMonth: string;
 		totalAmount: string;
+		unit: { name: string };
 	}[],
 	payments: {
 		id: string;
@@ -111,6 +133,7 @@ export function buildHistory(
 		amount: string;
 		method: PaymentMethod;
 		receiptNo: string | null;
+		unit: { name: string };
 	}[],
 ): HistoryEntry[] {
 	const entries = [
@@ -119,6 +142,7 @@ export function buildHistory(
 			type: "invoice" as const,
 			date: invoice.invoiceDate,
 			label: `Invoice for ${formatMonth(invoice.billingMonth.slice(0, 7))}`,
+			unitName: invoice.unit.name,
 			amount: invoice.totalAmount,
 		})),
 		...payments.map((payment) => ({
@@ -128,6 +152,7 @@ export function buildHistory(
 			label: ["Payment", paymentMethodLabels[payment.method], payment.receiptNo]
 				.filter(Boolean)
 				.join(" · "),
+			unitName: payment.unit.name,
 			amount: payment.amount,
 		})),
 		// On the same day, the invoice counts as coming first

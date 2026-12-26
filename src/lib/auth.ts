@@ -5,32 +5,33 @@ import db from "#/db";
 import * as schema from "#/db/schema";
 
 export const auth = betterAuth({
-  database: drizzleAdapter(db, {
-    provider: "pg",
-    schema,
-  }),
+	database: drizzleAdapter(db, {
+		provider: "pg",
+		schema,
+	}),
 
-  user: {
-    additionalFields: {
-      phoneNumber: {
-        type: "string",
-        required: false,
-        input: true,
-      },
-      role: {
-        type: ["caretaker", "tenant", "agent", "admin"],
-        required: false,
-        input: true,
-      },
-    },
-  },
+	user: {
+		additionalFields: {
+			phoneNumber: {
+				type: "string",
+				required: false,
+				input: true,
+			},
+			role: {
+				type: ["caretaker", "tenant", "owner", "admin"],
+				required: false,
+				// Or anyone could make themselves an admin
+				input: false,
+			},
+		},
+	},
 
-  socialProviders: {
-    google: {
-      clientId: process.env.GOOGLE_CLIENT_ID as string,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
-    },
-  },
+	socialProviders: {
+		google: {
+			clientId: process.env.GOOGLE_CLIENT_ID as string,
+			clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+		},
+	},
 
-  plugins: [tanstackStartCookies()],
+	plugins: [tanstackStartCookies()],
 });

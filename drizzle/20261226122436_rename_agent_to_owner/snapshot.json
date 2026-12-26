@@ -1,0 +1,48 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d3772c51-2e92-4d64-858e-e61715adf4d2",
+  "prevIds": [
+    "aa522271-6c20-47c3-92c4-6a763625cb39"
+  ],
+  "footprints": [
+    {
+      "statementType": "recreate_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "userRole"
+      ],
+      "writes": [
+        "s|enum|public.userRole",
+        "n|enum|public.userRole",
+        "e|enum|public.userRole",
+        "n|type|public.userRole",
+        "s|colprop|public.user.role.type",
+        "s|colprop|public.user.role.default"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.user.role"
+      ],
+      "sqlHash": "d79d041008e5024b"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"userRole\"]",
+      "set": {
+        "values": [
+          "caretaker",
+          "tenant",
+          "owner",
+          "admin"
+        ]
+      }
+    }
+  ]
+}

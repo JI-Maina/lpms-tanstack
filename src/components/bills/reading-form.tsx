@@ -35,6 +35,7 @@ export type MeterReading = {
 	previousDate: string | null;
 	billAmount: string | null;
 	tenantName: string | null;
+	recordedBy: string | null;
 	property: { id: string; name: string };
 	unit: { id: string; name: string };
 };

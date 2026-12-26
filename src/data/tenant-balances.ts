@@ -1,4 +1,4 @@
-import { and, desc, eq, max, sql, sum } from "drizzle-orm";
+import { and, desc, eq, max, type SQL, sql, sum } from "drizzle-orm";
 import db from "#/db";
 import { invoice, payment, property, tenant, unit, user } from "#/db/schema";
 import { buildBalances } from "#/lib/balances";
@@ -11,16 +11,9 @@ const tenantUnitColumns = {
 };
 
 // Server only: call this from inside server function handlers.
-// Balances on one of the owner's properties, or all of them without a propertyId
-export async function selectTenantBalances(
-	ownerId: string,
-	propertyId?: string,
-) {
-	const inScope = and(
-		eq(property.ownerId, ownerId),
-		propertyId ? eq(property.id, propertyId) : undefined,
-	);
-
+// The filter can use the property, unit, tenant and user. Without one, it's
+// everyone's balances
+export async function selectTenantBalances(inScope: SQL | undefined) {
 	const [residents, invoiced, paid] = await Promise.all([
 		db
 			.select(tenantUnitColumns)

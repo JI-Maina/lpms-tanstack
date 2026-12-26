@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Building2Icon } from "lucide-react";
 import { useMemo, useState } from "react";
 import AddPropertyDialog from "#/components/properties/add-property";
@@ -11,8 +11,15 @@ import {
 	paymentAccountsQueryOptions,
 	propertiesQueryOptions,
 } from "#/data/querries";
+import { useCanManage } from "#/hooks/use-can-manage";
 
 export const Route = createFileRoute("/dashboard/properties/")({
+	beforeLoad: ({ context }) => {
+		// Tenants only have the dashboard and their own records
+		if (context.user.role === "tenant") {
+			throw redirect({ to: "/dashboard" });
+		}
+	},
 	loader: async ({ context }) => {
 		await Promise.all([
 			context.queryClient.query(propertiesQueryOptions),
@@ -27,6 +34,7 @@ function PropertiesPage() {
 	const { data: properties } = useSuspenseQuery(propertiesQueryOptions);
 	const { data: balances } = useSuspenseQuery(balancesQueryOptions());
 	const { data: accounts } = useSuspenseQuery(paymentAccountsQueryOptions());
+	const canManage = useCanManage();
 	const [query, setQuery] = useState("");
 
 	const filteredProperties = useMemo(() => {
@@ -36,7 +44,7 @@ function PropertiesPage() {
 		}
 
 		return properties.filter((property) =>
-			[property.name, property.lrl, property.type]
+			[property.name, property.lrl, property.type, property.ownerName]
 				.join(" ")
 				.toLowerCase()
 				.includes(normalizedQuery),
@@ -65,9 +73,11 @@ function PropertiesPage() {
 				<div className="flex flex-col items-center rounded-xl border border-dashed px-4 py-16 text-center">
 					<Building2Icon className="mb-3 size-8 text-muted-foreground" />
 					<p className="font-medium">No properties yet</p>
-					<p className="text-sm text-muted-foreground">
-						Add your first property to get started.
-					</p>
+					{canManage && (
+						<p className="text-sm text-muted-foreground">
+							Add your first property to get started.
+						</p>
+					)}
 				</div>
 			) : filteredProperties.length <= 0 ? (
 				<div className="flex flex-col items-center rounded-xl border border-dashed px-4 py-16 text-center">

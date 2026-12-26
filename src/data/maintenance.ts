@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import db from "#/db";
 import { maintenance, property, unit } from "#/db/schema";
@@ -10,6 +10,12 @@ import {
 } from "#/lib/schemas/maintenance";
 import { propertyScopeSchema } from "#/lib/schemas/property";
 import { authFnMiddleware } from "#/middlewares/auth";
+import {
+	getManagedProperty,
+	managedBy,
+	ownedBy,
+	type SessionUser,
+} from "./access";
 
 function toMaintenanceValues(data: MaintenanceInput) {
 	return {
@@ -23,21 +29,12 @@ function toMaintenanceValues(data: MaintenanceInput) {
 	};
 }
 
-// The property must belong to the user, and the unit must be in that property
-async function assertOwnedLocation(
+// The user must work on the property, and the unit must be in that property
+async function assertManagedLocation(
 	location: { propertyId: string; unitId: string },
-	ownerId: string,
+	currentUser: SessionUser,
 ) {
-	const [ownedProperty] = await db
-		.select({ id: property.id })
-		.from(property)
-		.where(
-			and(eq(property.id, location.propertyId), eq(property.ownerId, ownerId)),
-		);
-
-	if (!ownedProperty) {
-		throw new Error("Property not found");
-	}
+	await getManagedProperty(location.propertyId, currentUser);
 
 	if (!location.unitId) return;
 
@@ -56,7 +53,7 @@ async function assertOwnedLocation(
 	}
 }
 
-async function getOwnedMaintenance(maintenanceId: string, ownerId: string) {
+async function getMaintenanceRecord(maintenanceId: string, access: SQL) {
 	const [found] = await db
 		.select({
 			propertyId: maintenance.propertyId,
@@ -64,9 +61,7 @@ async function getOwnedMaintenance(maintenanceId: string, ownerId: string) {
 		})
 		.from(maintenance)
 		.innerJoin(property, eq(maintenance.propertyId, property.id))
-		.where(
-			and(eq(maintenance.id, maintenanceId), eq(property.ownerId, ownerId)),
-		);
+		.where(and(eq(maintenance.id, maintenanceId), access));
 
 	if (!found) {
 		throw new Error("Maintenance record not found");
@@ -75,7 +70,7 @@ async function getOwnedMaintenance(maintenanceId: string, ownerId: string) {
 	return found;
 }
 
-// Jobs on one or all of the signed-in user's properties, newest first
+// Jobs on one or all of the properties the user works on, newest first
 export const getMaintenance = createServerFn({ method: "GET" })
 	.middleware([authFnMiddleware])
 	.validator(propertyScopeSchema)
@@ -97,7 +92,7 @@ export const getMaintenance = createServerFn({ method: "GET" })
 			.leftJoin(unit, eq(maintenance.unitId, unit.id))
 			.where(
 				and(
-					eq(property.ownerId, context.session.user.id),
+					managedBy(context.session.user),
 					data.propertyId ? eq(property.id, data.propertyId) : undefined,
 				),
 			)
@@ -108,7 +103,7 @@ export const createMaintenance = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(maintenanceFormSchema)
 	.handler(async ({ data, context }) => {
-		await assertOwnedLocation(data, context.session.user.id);
+		await assertManagedLocation(data, context.session.user);
 
 		const [created] = await db
 			.insert(maintenance)
@@ -122,9 +117,9 @@ export const updateMaintenance = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(updateMaintenanceSchema)
 	.handler(async ({ data, context }) => {
-		const ownerId = context.session.user.id;
-		const found = await getOwnedMaintenance(data.id, ownerId);
-		await assertOwnedLocation(data, ownerId);
+		const currentUser = context.session.user;
+		const found = await getMaintenanceRecord(data.id, managedBy(currentUser));
+		await assertManagedLocation(data, currentUser);
 
 		// The deleted unit's name only applies until the job is moved elsewhere
 		const isSameLocation = !data.unitId && data.propertyId === found.propertyId;
@@ -144,7 +139,7 @@ export const deleteMaintenance = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(z.object({ id: z.string().min(1) }))
 	.handler(async ({ data, context }) => {
-		await getOwnedMaintenance(data.id, context.session.user.id);
+		await getMaintenanceRecord(data.id, ownedBy(context.session.user));
 		await db.delete(maintenance).where(eq(maintenance.id, data.id));
 
 		return { id: data.id };

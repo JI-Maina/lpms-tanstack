@@ -1,35 +1,24 @@
 import { createServerFn } from "@tanstack/react-start";
-import { and, eq } from "drizzle-orm";
+import { and, eq, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import db from "#/db";
 import { maintenance, property, unit } from "#/db/schema";
 import { createUnitSchema, updateUnitSchema } from "#/lib/schemas/unit";
 import { authFnMiddleware } from "#/middlewares/auth";
+import { getManagedProperty, managedBy, ownedBy } from "./access";
 import { toDeleteError } from "./delete-errors";
 
-async function getOwnedProperty(propertyId: string, ownerId: string) {
-	const [found] = await db
-		.select({ id: property.id })
-		.from(property)
-		.where(and(eq(property.id, propertyId), eq(property.ownerId, ownerId)));
-
-	if (!found) {
-		throw new Error("Property not found");
-	}
-
-	return found;
-}
-
-async function getOwnedUnit(unitId: string, ownerId: string) {
+async function getUnit(unitId: string, access: SQL) {
 	const [found] = await db
 		.select({
 			id: unit.id,
 			name: unit.name,
-			propertyId: unit.propertyId,
+			rent: unit.rent,
+			deposit: unit.deposit,
 		})
 		.from(unit)
 		.innerJoin(property, eq(unit.propertyId, property.id))
-		.where(and(eq(unit.id, unitId), eq(property.ownerId, ownerId)));
+		.where(and(eq(unit.id, unitId), access));
 
 	if (!found) {
 		throw new Error("Unit not found");
@@ -42,7 +31,7 @@ export const createUnit = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(createUnitSchema)
 	.handler(async ({ data, context }) => {
-		await getOwnedProperty(data.propertyId, context.session.user.id);
+		await getManagedProperty(data.propertyId, context.session.user);
 
 		const [created] = await db
 			.insert(unit)
@@ -64,7 +53,18 @@ export const updateUnit = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(updateUnitSchema)
 	.handler(async ({ data, context }) => {
-		await getOwnedUnit(data.id, context.session.user.id);
+		const currentUser = context.session.user;
+		const found = await getUnit(data.id, managedBy(currentUser));
+
+		if (
+			currentUser.role === "caretaker" &&
+			(Number(data.rent) !== Number(found.rent) ||
+				Number(data.deposit) !== Number(found.deposit))
+		) {
+			throw new Error(
+				"Only the property's owner can change the rent or deposit",
+			);
+		}
 
 		const [updated] = await db
 			.update(unit)
@@ -85,7 +85,7 @@ export const deleteUnit = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(z.object({ id: z.string().min(1) }))
 	.handler(async ({ data, context }) => {
-		const found = await getOwnedUnit(data.id, context.session.user.id);
+		const found = await getUnit(data.id, ownedBy(context.session.user));
 
 		// The unit's maintenance jobs are kept, with the name of the unit they were for
 		try {

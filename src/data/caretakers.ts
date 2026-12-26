@@ -11,21 +11,33 @@ import {
 	updateCaretakerSchema,
 } from "#/lib/schemas/caretaker";
 import { propertyScopeSchema } from "#/lib/schemas/property";
-import { authFnMiddleware } from "#/middlewares/auth";
+import { authFnMiddleware, managerFnMiddleware } from "#/middlewares/auth";
+import { getManagedProperty, ownedBy, type SessionUser } from "./access";
 import {
-	assertEmailAvailable,
 	assertEmailCanChange,
+	createPersonUser,
 	hasSignedIn,
 } from "./user-checks";
 
-async function getOwnedCaretaker(caretakerId: string, creatorId: string) {
+// A caretaker's creator is the owner they work for, even when an admin added
+// them. Admins can see and change everyone's
+function belongsTo({ id, role }: SessionUser) {
+	return role === "admin" ? undefined : eq(caretaker.creatorId, id);
+}
+
+async function getOwnedCaretaker(
+	caretakerId: string,
+	currentUser: SessionUser,
+) {
 	const [found] = await db
-		.select({ userId: user.id, email: user.email })
+		.select({
+			userId: user.id,
+			email: user.email,
+			ownerId: caretaker.creatorId,
+		})
 		.from(caretaker)
 		.innerJoin(user, eq(caretaker.userId, user.id))
-		.where(
-			and(eq(caretaker.id, caretakerId), eq(caretaker.creatorId, creatorId)),
-		);
+		.where(and(eq(caretaker.id, caretakerId), belongsTo(currentUser)));
 
 	if (!found) {
 		throw new Error("Caretaker not found");
@@ -57,18 +69,19 @@ async function fillPropertyCaretaker(
 	}
 }
 
-// Caretakers the signed-in user created, with the properties they look after.
-// With a property, only the one looking after it
+// The user's caretakers, with the properties they look after. With a property,
+// only the one looking after it
 export const getCaretakers = createServerFn({ method: "GET" })
 	.middleware([authFnMiddleware])
 	.validator(propertyScopeSchema)
 	.handler(async ({ data, context }) => {
-		const ownerId = context.session.user.id;
+		const currentUser = context.session.user;
 
 		const [caretakers, assignedProperties] = await Promise.all([
 			db
 				.select({
 					id: caretaker.id,
+					ownerId: caretaker.creatorId,
 					userId: user.id,
 					name: user.name,
 					email: user.email,
@@ -76,7 +89,7 @@ export const getCaretakers = createServerFn({ method: "GET" })
 				})
 				.from(caretaker)
 				.innerJoin(user, eq(caretaker.userId, user.id))
-				.where(eq(caretaker.creatorId, ownerId))
+				.where(belongsTo(currentUser))
 				.orderBy(asc(user.name)),
 			db
 				.select({
@@ -85,9 +98,7 @@ export const getCaretakers = createServerFn({ method: "GET" })
 					caretakerId: property.caretakerId,
 				})
 				.from(property)
-				.where(
-					and(eq(property.ownerId, ownerId), isNotNull(property.caretakerId)),
-				)
+				.where(and(ownedBy(currentUser), isNotNull(property.caretakerId)))
 				.orderBy(asc(property.name)),
 		]);
 
@@ -107,26 +118,22 @@ export const getCaretakers = createServerFn({ method: "GET" })
 	});
 
 export const createCaretaker = createServerFn({ method: "POST" })
-	.middleware([authFnMiddleware])
+	.middleware([managerFnMiddleware])
 	.validator(createCaretakerSchema)
 	.handler(async ({ data, context }) => {
-		const ownerId = context.session.user.id;
-		await assertEmailAvailable(data.email);
-
-		const now = new Date();
-		const userId = crypto.randomUUID();
+		const currentUser = context.session.user;
+		// On someone else's property, an admin adds them for its owner
+		const { ownerId } = data.propertyId
+			? await getManagedProperty(data.propertyId, currentUser)
+			: { ownerId: currentUser.id };
 		const caretakerId = crypto.randomUUID();
 
 		await db.transaction(async (tx) => {
-			await tx.insert(user).values({
-				id: userId,
+			const userId = await createPersonUser(tx, {
 				name: data.name,
 				email: data.email,
-				emailVerified: false,
 				phoneNumber: data.phoneNumber,
 				role: "caretaker",
-				createdAt: now,
-				updatedAt: now,
 			});
 
 			await tx.insert(caretaker).values({
@@ -151,7 +158,7 @@ export const updateCaretaker = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(updateCaretakerSchema)
 	.handler(async ({ data, context }) => {
-		const found = await getOwnedCaretaker(data.id, context.session.user.id);
+		const found = await getOwnedCaretaker(data.id, context.session.user);
 		await assertEmailCanChange(found, data.email);
 
 		await db
@@ -171,13 +178,21 @@ export const assignCaretakerToProperty = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(assignCaretakerSchema)
 	.handler(async ({ data, context }) => {
-		const ownerId = context.session.user.id;
-		const found = await getOwnedCaretaker(data.caretakerId, ownerId);
+		const { userId, ownerId } = await getOwnedCaretaker(
+			data.caretakerId,
+			context.session.user,
+		);
 
+		// Empty when the account of whoever added them was deleted
+		if (!ownerId) {
+			throw new Error("This caretaker doesn't work for an owner");
+		}
+
+		// Only on their own owner's properties
 		await fillPropertyCaretaker(db, {
 			propertyId: data.propertyId,
 			ownerId,
-			userId: found.userId,
+			userId,
 		});
 
 		return { id: data.caretakerId, propertyId: data.propertyId };
@@ -195,7 +210,7 @@ export const removeCaretakerFromProperty = createServerFn({ method: "POST" })
 			.where(
 				and(
 					eq(property.id, data.propertyId),
-					eq(property.ownerId, context.session.user.id),
+					ownedBy(context.session.user),
 					eq(property.caretakerId, data.userId),
 				),
 			)
@@ -212,8 +227,8 @@ export const deleteCaretaker = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(z.object({ id: z.string().min(1) }))
 	.handler(async ({ data, context }) => {
-		const ownerId = context.session.user.id;
-		const found = await getOwnedCaretaker(data.id, ownerId);
+		const currentUser = context.session.user;
+		const found = await getOwnedCaretaker(data.id, currentUser);
 		const keepUser = await hasSignedIn(found.userId);
 
 		await db.transaction(async (tx) => {
@@ -221,10 +236,7 @@ export const deleteCaretaker = createServerFn({ method: "POST" })
 				.update(property)
 				.set({ caretakerId: null })
 				.where(
-					and(
-						eq(property.caretakerId, found.userId),
-						eq(property.ownerId, ownerId),
-					),
+					and(eq(property.caretakerId, found.userId), ownedBy(currentUser)),
 				);
 
 			await tx.delete(caretaker).where(eq(caretaker.id, data.id));

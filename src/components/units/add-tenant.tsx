@@ -75,7 +75,7 @@ function SelectTenant({
 		data: tenants = [],
 		isPending,
 		isError,
-	} = useQuery(availableTenantsQueryOptions);
+	} = useQuery(availableTenantsQueryOptions(propertyId));
 
 	async function handleAdd(tenantId: string) {
 		await assignTenantToUnit({ data: { unitId: unit.id, tenantId } });
@@ -93,10 +93,17 @@ function SelectTenant({
 		<SelectPerson
 			personType="tenant"
 			title="Add Tenant"
-			description={`Select an available tenant for unit ${unit.name}.`}
+			description={`Select a tenant for unit ${unit.name}.`}
 			emptyText="Create a tenant to add them to this unit."
 			submitLabel="Add to Unit"
-			people={tenants}
+			// A tenant can be in more than one unit
+			people={tenants.map(({ units, ...tenant }) => ({
+				...tenant,
+				note:
+					units.length > 0
+						? `Already in ${units.map((item) => `${item.name}, ${item.propertyName}`).join(" and ")}`
+						: undefined,
+			}))}
 			isPending={isPending}
 			isError={isError}
 			onAdd={handleAdd}

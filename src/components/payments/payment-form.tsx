@@ -45,6 +45,7 @@ export type Payment = {
 	method: PaymentMethod;
 	receiptNo: string | null;
 	tenantName: string | null;
+	recordedBy: string | null;
 	property: { id: string; name: string };
 	unit: { id: string; name: string };
 };
@@ -54,11 +55,12 @@ export type Payer = {
 	tenantId: string;
 	tenantName: string;
 	property: { id: string };
-	unit: { id: string; name: string };
+	units: { id: string; name: string }[];
 };
 
 // Rendered inside a dialog. With a payment it edits it, otherwise it creates one.
-// With a payer, the payment is from them and the location is not asked.
+// With a payer, the payment is from them, and only someone with several units is
+// asked which one it's for.
 // With a propertyId, that property is already chosen.
 export default function PaymentForm({
 	payment,
@@ -76,9 +78,11 @@ export default function PaymentForm({
 	const queryClient = useQueryClient();
 	const [submitError, setSubmitError] = useState<string | null>(null);
 
+	const payerUnit = payer?.units.length === 1 ? payer.units[0] : undefined;
+
 	const defaultValues: PaymentInput = {
 		propertyId: payment?.property.id ?? payer?.property.id ?? initialPropertyId,
-		unitId: payment?.unit.id ?? payer?.unit.id ?? "",
+		unitId: payment?.unit.id ?? payerUnit?.id ?? "",
 		paymentFor: payment?.paymentFor ?? "rent_and_bills",
 		paymentDate: payment?.paymentDate ?? getToday(),
 		amount: payment?.amount ?? "",
@@ -149,11 +153,28 @@ export default function PaymentForm({
 					{payment
 						? "Update this payment's details."
 						: payer
-							? `Record money received from ${payer.tenantName} for ${payer.unit.name}.`
+							? `Record money received from ${payer.tenantName}${payerUnit ? ` for ${payerUnit.name}` : ""}.`
 							: "Record money received from a tenant."}
 				</DialogDescription>
 			</DialogHeader>
 
+			{payer && !payerUnit && (
+				<form.Field name="unitId">
+					{(field) => (
+						<SelectField
+							field={field}
+							label="Unit"
+							options={[
+								{ value: "", label: "Choose a unit" },
+								...payer.units.map((unit) => ({
+									value: unit.id,
+									label: unit.name,
+								})),
+							]}
+						/>
+					)}
+				</form.Field>
+			)}
 			{!payer && (
 				<div className="grid grid-cols-2 items-start gap-3">
 					<form.Field

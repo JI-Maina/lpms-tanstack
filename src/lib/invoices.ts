@@ -15,6 +15,13 @@ export type InvoiceLine = {
 	amount: string;
 };
 
+// A bill on a saved invoice. Water bills have the readings behind them
+export type InvoicedBill = InvoiceLine & {
+	reading: string | null;
+	previousReading: string | null;
+	waterRate: string | null;
+};
+
 // An invoice that can be created, but hasn't been saved
 export type InvoiceDraft = TenantUnit & {
 	// The tenant has left the unit, so only their bills are charged
@@ -27,6 +34,25 @@ export type InvoiceDraft = TenantUnit & {
 // A unit can have one invoice for each tenant in a month
 export function getInvoiceKey(unitId: string, tenantId: string) {
 	return `${unitId}:${tenantId}`;
+}
+
+// Puts each bill with the invoice it was charged on
+export function addInvoicedBills<Invoice extends { id: string }>(
+	invoices: Invoice[],
+	lines: { invoiceId: string; bill: InvoicedBill }[],
+) {
+	const billsByInvoice = new Map<string, InvoicedBill[]>();
+
+	for (const { invoiceId, bill } of lines) {
+		const bills = billsByInvoice.get(invoiceId) ?? [];
+		bills.push(bill);
+		billsByInvoice.set(invoiceId, bills);
+	}
+
+	return invoices.map((invoice) => ({
+		...invoice,
+		bills: billsByInvoice.get(invoice.id) ?? [],
+	}));
 }
 
 // Adds in cents, to avoid results like 0.30000000000000004

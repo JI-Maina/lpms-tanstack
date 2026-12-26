@@ -1,14 +1,14 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, type SQL } from "drizzle-orm";
 import db from "#/db";
 import { property, unit } from "#/db/schema";
 import type { Transaction } from "#/db/transaction";
 
 // Server only: call this from inside server function handlers.
-// The tenant living in the unit, which must be in one of the user's properties.
+// The tenant living in the unit, which must be in a property they have access to.
 // Inside a transaction, pass it in: a second connection could wait forever
 export async function getCurrentTenantId(
 	location: { propertyId: string; unitId: string },
-	ownerId: string,
+	access: SQL,
 	connection: Pick<Transaction, "select"> = db,
 ) {
 	const [found] = await connection
@@ -19,7 +19,7 @@ export async function getCurrentTenantId(
 			and(
 				eq(unit.id, location.unitId),
 				eq(property.id, location.propertyId),
-				eq(property.ownerId, ownerId),
+				access,
 			),
 		);
 

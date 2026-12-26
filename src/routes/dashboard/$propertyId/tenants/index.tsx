@@ -22,9 +22,11 @@ export const Route = createFileRoute("/dashboard/$propertyId/tenants/")({
 
 function TenantsPage() {
 	const navigate = Route.useNavigate();
-	const { all, scopeId, scopeLabel } = usePropertyScope();
+	const { all, property, scopeId, scopeLabel } = usePropertyScope();
 	const { data: tenants } = useSuspenseQuery(tenantsQueryOptions(scopeId));
 	const [query, setQuery] = useState("");
+	// A tenant has a row for each of their units
+	const tenantCount = new Set(tenants.map((tenant) => tenant.id)).size;
 
 	const normalizedQuery = query.trim().toLowerCase();
 	const filteredTenants = tenants.filter((tenant) =>
@@ -46,7 +48,7 @@ function TenantsPage() {
 			<PageHeader
 				title="Tenants"
 				description={`${scopeLabel} · ${
-					tenants.length === 1 ? "1 tenant" : `${tenants.length} tenants`
+					tenantCount === 1 ? "1 tenant" : `${tenantCount} tenants`
 				}`}
 			>
 				<AllPropertiesButton />
@@ -56,9 +58,12 @@ function TenantsPage() {
 					placeholder="Search tenants"
 				/>
 				{/* A new tenant has no unit yet, so they only show under all properties */}
-				<CreateTenantDialog
-					onCreated={() => navigate({ search: { all: true } })}
-				/>
+				{property && (
+					<CreateTenantDialog
+						propertyId={property.id}
+						onCreated={() => navigate({ search: { all: true } })}
+					/>
+				)}
 			</PageHeader>
 
 			{tenants.length <= 0 ? (

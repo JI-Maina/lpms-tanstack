@@ -21,6 +21,7 @@ import PaymentForm from "#/components/payments/payment-form";
 import ActionButton from "#/components/shared/action-button";
 import type { MenuDialogProps } from "#/components/shared/menu-dialog-props";
 import RemoveTenantDialog from "#/components/tenants/remove-tenant";
+import { useCanManage } from "#/hooks/use-can-manage";
 import { Dialog, DialogContent } from "../ui/dialog";
 import {
 	DropdownMenu,
@@ -54,6 +55,7 @@ export default function UnitMenu({
 		tenant: { id: string; user: { name: string } | null } | null;
 	};
 }) {
+	const canManage = useCanManage();
 	const [openDialog, setOpenDialog] = useState<UnitDialog | null>(null);
 	const menuButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -135,14 +137,18 @@ export default function UnitMenu({
 						<PencilIcon />
 						Edit unit
 					</DropdownMenuItem>
-					<DropdownMenuSeparator />
-					<DropdownMenuItem
-						variant="destructive"
-						onSelect={() => setOpenDialog("delete")}
-					>
-						<Trash2Icon />
-						Delete unit
-					</DropdownMenuItem>
+					{canManage && (
+						<>
+							<DropdownMenuSeparator />
+							<DropdownMenuItem
+								variant="destructive"
+								onSelect={() => setOpenDialog("delete")}
+							>
+								<Trash2Icon />
+								Delete unit
+							</DropdownMenuItem>
+						</>
+					)}
 				</DropdownMenuContent>
 			</DropdownMenu>
 
@@ -184,7 +190,7 @@ export default function UnitMenu({
 								tenantId: tenant.id,
 								tenantName: tenant.name,
 								property: { id: unit.propertyId },
-								unit,
+								units: [unit],
 							}}
 							onCancel={closeDialog}
 							onSaved={closeDialog}
@@ -205,7 +211,9 @@ export default function UnitMenu({
 					/>
 				</>
 			)}
-			<DeleteUnitDialog unit={unit} {...getDialogProps("delete")} />
+			{canManage && (
+				<DeleteUnitDialog unit={unit} {...getDialogProps("delete")} />
+			)}
 		</>
 	);
 }

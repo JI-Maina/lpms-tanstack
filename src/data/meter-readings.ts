@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import db from "#/db";
 import {
@@ -20,9 +20,10 @@ import {
 import { propertyScopeSchema } from "#/lib/schemas/property";
 import { getWaterAmount, getWaterUsage } from "#/lib/water";
 import { authFnMiddleware } from "#/middlewares/auth";
+import { managedBy, ownedBy, recorder } from "./access";
 
 // Locks the unit, so two changes to its readings can't run at the same time
-async function lockOwnedUnit(tx: Transaction, unitId: string, ownerId: string) {
+async function lockUnit(tx: Transaction, unitId: string, access: SQL) {
 	const [found] = await tx
 		.select({
 			tenantId: unit.tenantId,
@@ -30,7 +31,7 @@ async function lockOwnedUnit(tx: Transaction, unitId: string, ownerId: string) {
 		})
 		.from(unit)
 		.innerJoin(property, eq(unit.propertyId, property.id))
-		.where(and(eq(unit.id, unitId), eq(property.ownerId, ownerId)))
+		.where(and(eq(unit.id, unitId), access))
 		.for("update", { of: unit });
 
 	if (!found) {
@@ -79,7 +80,11 @@ function getWaterCharge(current: UnitReading, previous?: UnitReading) {
 
 // Makes the unit's water bills match its readings. Run it after every change,
 // because each reading also decides the bill of the one after it
-async function syncWaterBills(tx: Transaction, unitId: string) {
+async function syncWaterBills(
+	tx: Transaction,
+	unitId: string,
+	recordedById: string,
+) {
 	const readings = await getUnitReadings(tx, unitId);
 
 	for (const [index, current] of readings.entries()) {
@@ -121,17 +126,14 @@ async function syncWaterBills(tx: Transaction, unitId: string) {
 				unitId,
 				tenantId: current.tenantId,
 				meterReadingId: current.id,
+				recordedById,
 			});
 		}
 	}
 }
 
 // The reading and the ones before and after it, with its unit locked
-async function lockOwnedReading(
-	tx: Transaction,
-	readingId: string,
-	ownerId: string,
-) {
+async function lockReading(tx: Transaction, readingId: string, access: SQL) {
 	const [found] = await tx
 		.select({ unitId: meterReading.unitId })
 		.from(meterReading)
@@ -141,7 +143,7 @@ async function lockOwnedReading(
 		throw new Error("Reading not found");
 	}
 
-	await lockOwnedUnit(tx, found.unitId, ownerId);
+	await lockUnit(tx, found.unitId, access);
 
 	const readings = await getUnitReadings(tx, found.unitId);
 	const index = readings.findIndex((item) => item.id === readingId);
@@ -159,7 +161,7 @@ async function lockOwnedReading(
 	};
 }
 
-// Readings on one or all of the signed-in user's properties, newest first
+// Readings on one or all of the properties the user works on, newest first
 export const getMeterReadings = createServerFn({ method: "GET" })
 	.middleware([authFnMiddleware])
 	.validator(propertyScopeSchema)
@@ -183,6 +185,8 @@ export const getMeterReadings = createServerFn({ method: "GET" })
 				billAmount: bill.amount,
 				invoiceId: invoiceBill.invoiceId,
 				tenantName: user.name,
+				// Of the bill. Without a bill there is none
+				recordedBy: recorder.name,
 				property: { id: property.id, name: property.name },
 				unit: { id: unit.id, name: unit.name },
 			})
@@ -193,9 +197,10 @@ export const getMeterReadings = createServerFn({ method: "GET" })
 			.leftJoin(user, eq(tenant.userId, user.id))
 			.leftJoin(bill, eq(bill.meterReadingId, meterReading.id))
 			.leftJoin(invoiceBill, eq(invoiceBill.billId, bill.id))
+			.leftJoin(recorder, eq(bill.recordedById, recorder.id))
 			.where(
 				and(
-					eq(property.ownerId, context.session.user.id),
+					managedBy(context.session.user),
 					data.propertyId ? eq(property.id, data.propertyId) : undefined,
 				),
 			)
@@ -209,10 +214,10 @@ export const createMeterReading = createServerFn({ method: "POST" })
 		const id = crypto.randomUUID();
 
 		await db.transaction(async (tx) => {
-			const { tenantId, waterRate } = await lockOwnedUnit(
+			const { tenantId, waterRate } = await lockUnit(
 				tx,
 				data.unitId,
-				context.session.user.id,
+				managedBy(context.session.user),
 			);
 			const latest = (await getUnitReadings(tx, data.unitId)).at(-1);
 
@@ -237,7 +242,7 @@ export const createMeterReading = createServerFn({ method: "POST" })
 				waterRate,
 			});
 
-			await syncWaterBills(tx, data.unitId);
+			await syncWaterBills(tx, data.unitId, context.session.user.id);
 		});
 
 		return { id };
@@ -248,10 +253,10 @@ export const updateMeterReading = createServerFn({ method: "POST" })
 	.validator(updateMeterReadingSchema)
 	.handler(async ({ data, context }) => {
 		await db.transaction(async (tx) => {
-			const { unitId, previous, next } = await lockOwnedReading(
+			const { unitId, previous, next } = await lockReading(
 				tx,
 				data.id,
-				context.session.user.id,
+				managedBy(context.session.user),
 			);
 
 			if (previous && data.readingDate <= previous.readingDate) {
@@ -275,7 +280,7 @@ export const updateMeterReading = createServerFn({ method: "POST" })
 				})
 				.where(eq(meterReading.id, data.id));
 
-			await syncWaterBills(tx, unitId);
+			await syncWaterBills(tx, unitId, context.session.user.id);
 		});
 
 		return { id: data.id };
@@ -286,10 +291,10 @@ export const deleteMeterReading = createServerFn({ method: "POST" })
 	.validator(z.object({ id: z.string().min(1) }))
 	.handler(async ({ data, context }) => {
 		await db.transaction(async (tx) => {
-			const { unitId, current, previous, next } = await lockOwnedReading(
+			const { unitId, current, previous, next } = await lockReading(
 				tx,
 				data.id,
-				context.session.user.id,
+				ownedBy(context.session.user),
 			);
 
 			if (current.invoiceId) {
@@ -314,7 +319,7 @@ export const deleteMeterReading = createServerFn({ method: "POST" })
 
 			// The reading's bill is deleted with it
 			await tx.delete(meterReading).where(eq(meterReading.id, data.id));
-			await syncWaterBills(tx, unitId);
+			await syncWaterBills(tx, unitId, context.session.user.id);
 		});
 
 		return { id: data.id };

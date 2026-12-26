@@ -11,6 +11,7 @@ import {
 } from "#/lib/schemas/payment-account";
 import { propertyScopeSchema } from "#/lib/schemas/property";
 import { authFnMiddleware } from "#/middlewares/auth";
+import { canSeeProperty, ownedBy, type SessionUser } from "./access";
 
 const duplicateMessage = "This property already has these payment details";
 
@@ -33,14 +34,15 @@ function isDuplicateError(error: unknown) {
 		: false;
 }
 
-function selectOwnedPropertyIds(ownerId: string) {
+function selectOwnedPropertyIds(currentUser: SessionUser) {
 	return db
 		.select({ id: property.id })
 		.from(property)
-		.where(eq(property.ownerId, ownerId));
+		.where(ownedBy(currentUser));
 }
 
-// For one or all of the signed-in user's properties, the first added first
+// For one or all of the properties the user can see, the first added first.
+// Only owners can change them, or a caretaker could have rent sent to themselves
 export const getPaymentAccounts = createServerFn({ method: "GET" })
 	.middleware([authFnMiddleware])
 	.validator(propertyScopeSchema)
@@ -59,7 +61,7 @@ export const getPaymentAccounts = createServerFn({ method: "GET" })
 			.innerJoin(property, eq(paymentAccount.propertyId, property.id))
 			.where(
 				and(
-					eq(property.ownerId, context.session.user.id),
+					canSeeProperty(context.session.user),
 					data.propertyId ? eq(property.id, data.propertyId) : undefined,
 				),
 			)
@@ -70,14 +72,21 @@ export const createPaymentAccount = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(createPaymentAccountSchema)
 	.handler(async ({ data, context }) => {
-		const owned = await selectOwnedPropertyIds(context.session.user.id);
+		const owned = await db
+			.select({ id: property.id, ownerId: property.ownerId })
+			.from(property)
+			.where(ownedBy(context.session.user));
+		const target = owned.find(({ id }) => id === data.propertyId);
 
-		if (!owned.some(({ id }) => id === data.propertyId)) {
+		if (!target) {
 			throw new Error("Property not found");
 		}
 
+		// Only the same owner's, or an admin would send other owners' rent there
 		const propertyIds = data.addToAll
-			? owned.map(({ id }) => id)
+			? owned
+					.filter(({ ownerId }) => ownerId === target.ownerId)
+					.map(({ id }) => id)
 			: [data.propertyId];
 
 		return db.transaction(async (tx) => {
@@ -114,7 +123,7 @@ export const updatePaymentAccount = createServerFn({ method: "POST" })
 					eq(paymentAccount.id, data.id),
 					inArray(
 						paymentAccount.propertyId,
-						selectOwnedPropertyIds(context.session.user.id),
+						selectOwnedPropertyIds(context.session.user),
 					),
 				),
 			)
@@ -141,7 +150,7 @@ export const deletePaymentAccount = createServerFn({ method: "POST" })
 					eq(paymentAccount.id, data.id),
 					inArray(
 						paymentAccount.propertyId,
-						selectOwnedPropertyIds(context.session.user.id),
+						selectOwnedPropertyIds(context.session.user),
 					),
 				),
 			)

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { and, asc, eq, isNull, ne, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { z } from "zod";
 import db from "#/db";
 import { property, tenant, unit, user } from "#/db/schema";
 import type { Transaction } from "#/db/transaction";
@@ -11,14 +12,39 @@ import {
 	updateTenantSchema,
 } from "#/lib/schemas/tenant";
 import { authFnMiddleware } from "#/middlewares/auth";
-import { assertEmailAvailable, assertEmailCanChange } from "./user-checks";
+import {
+	getManagedProperty,
+	managedBy,
+	ownedBy,
+	type SessionUser,
+} from "./access";
+import { assertEmailCanChange, createPersonUser } from "./user-checks";
 
-async function assertOwnedVacantUnit(unitId: string, ownerId: string) {
+// The tenants someone can see and edit. The query must join the tenant's unit
+// and its property. A tenant's creator is always the property's owner, even when
+// a caretaker added them, so the owner can see them before they have a unit
+function visibleTenants(currentUser: SessionUser) {
+	if (currentUser.role !== "caretaker") {
+		return or(eq(tenant.creatorId, currentUser.id), ownedBy(currentUser));
+	}
+
+	const owners = db
+		.select({ id: property.ownerId })
+		.from(property)
+		.where(managedBy(currentUser));
+
+	return or(
+		managedBy(currentUser),
+		and(isNull(unit.id), inArray(tenant.creatorId, owners)),
+	);
+}
+
+async function getVacantUnit(unitId: string, currentUser: SessionUser) {
 	const [found] = await db
-		.select({ tenantId: unit.tenantId })
+		.select({ tenantId: unit.tenantId, ownerId: property.ownerId })
 		.from(unit)
 		.innerJoin(property, eq(unit.propertyId, property.id))
-		.where(and(eq(unit.id, unitId), eq(property.ownerId, ownerId)));
+		.where(and(eq(unit.id, unitId), managedBy(currentUser)));
 
 	if (!found) {
 		throw new Error("Unit not found");
@@ -27,15 +53,17 @@ async function assertOwnedVacantUnit(unitId: string, ownerId: string) {
 	if (found.tenantId) {
 		throw new Error("This unit already has a tenant");
 	}
+
+	return found;
 }
 
 // Only fills a unit that is still vacant, so two requests can't overwrite each other
 async function fillVacantUnit(
-	tx: Transaction,
+	connection: Pick<Transaction, "update">,
 	unitId: string,
 	tenantId: string,
 ) {
-	const [updated] = await tx
+	const [updated] = await connection
 		.update(unit)
 		.set({ tenantId })
 		.where(and(eq(unit.id, unitId), isNull(unit.tenantId)))
@@ -46,14 +74,13 @@ async function fillVacantUnit(
 	}
 }
 
-// Tenants the signed-in user created, plus anyone living in one of their units.
+// For an admin, every tenant, and for an owner, all of theirs. For a caretaker,
+// the ones living on their properties, and the owner's tenants without a unit.
 // With a property, only the tenants living there
 export const getTenants = createServerFn({ method: "GET" })
 	.middleware([authFnMiddleware])
 	.validator(propertyScopeSchema)
 	.handler(async ({ data, context }) => {
-		const userId = context.session.user.id;
-
 		return db
 			.select({
 				id: tenant.id,
@@ -73,65 +100,84 @@ export const getTenants = createServerFn({ method: "GET" })
 			.leftJoin(property, eq(unit.propertyId, property.id))
 			.where(
 				and(
-					or(eq(tenant.creatorId, userId), eq(property.ownerId, userId)),
+					visibleTenants(context.session.user),
 					data.propertyId ? eq(property.id, data.propertyId) : undefined,
 				),
 			)
 			.orderBy(asc(user.name));
 	});
 
-// Tenants created by the signed-in user who are not in any unit
+// Tenants who can be added to a unit on the property, with the units they have
 export const getAvailableTenants = createServerFn({ method: "GET" })
 	.middleware([authFnMiddleware])
-	.handler(async ({ context }) => {
-		return db
+	.validator(z.object({ propertyId: z.string().min(1) }))
+	.handler(async ({ data, context }) => {
+		const currentUser = context.session.user;
+		const { ownerId } = await getManagedProperty(data.propertyId, currentUser);
+
+		const rows = await db
 			.select({
 				id: tenant.id,
 				idNumber: tenant.idNumber,
 				name: user.name,
 				email: user.email,
 				phoneNumber: user.phoneNumber,
+				unitName: unit.name,
+				propertyName: property.name,
 			})
 			.from(tenant)
 			.innerJoin(user, eq(tenant.userId, user.id))
 			.leftJoin(unit, eq(unit.tenantId, tenant.id))
-			.where(
-				and(eq(tenant.creatorId, context.session.user.id), isNull(unit.id)),
-			)
-			.orderBy(asc(user.name));
+			.leftJoin(property, eq(unit.propertyId, property.id))
+			.where(and(eq(tenant.creatorId, ownerId), visibleTenants(currentUser)))
+			.orderBy(asc(user.name), asc(property.name), asc(unit.name));
+
+		// There is a row for each of their units
+		type Person = Omit<(typeof rows)[number], "unitName" | "propertyName">;
+		const tenants = new Map<
+			string,
+			Person & { units: { name: string; propertyName: string }[] }
+		>();
+
+		for (const { unitName, propertyName, ...person } of rows) {
+			const found = tenants.get(person.id) ?? { ...person, units: [] };
+			tenants.set(person.id, found);
+
+			if (unitName && propertyName) {
+				found.units.push({ name: unitName, propertyName });
+			}
+		}
+
+		return [...tenants.values()];
 	});
 
+// A tenant can be in more than one unit
 export const assignTenantToUnit = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(assignTenantSchema)
 	.handler(async ({ data, context }) => {
-		const userId = context.session.user.id;
-		await assertOwnedVacantUnit(data.unitId, userId);
+		const currentUser = context.session.user;
+		const { ownerId } = await getVacantUnit(data.unitId, currentUser);
 
-		await db.transaction(async (tx) => {
-			// Lock the tenant so they can't be added to two units at once
-			const [found] = await tx
-				.select({ id: tenant.id })
-				.from(tenant)
-				.where(and(eq(tenant.id, data.tenantId), eq(tenant.creatorId, userId)))
-				.for("update");
+		const [found] = await db
+			.select({ id: tenant.id })
+			.from(tenant)
+			.leftJoin(unit, eq(unit.tenantId, tenant.id))
+			.leftJoin(property, eq(unit.propertyId, property.id))
+			.where(
+				and(
+					eq(tenant.id, data.tenantId),
+					eq(tenant.creatorId, ownerId),
+					visibleTenants(currentUser),
+				),
+			)
+			.limit(1);
 
-			if (!found) {
-				throw new Error("Tenant not found");
-			}
+		if (!found) {
+			throw new Error("Tenant not found");
+		}
 
-			const [occupied] = await tx
-				.select({ id: unit.id })
-				.from(unit)
-				.where(eq(unit.tenantId, data.tenantId))
-				.limit(1);
-
-			if (occupied) {
-				throw new Error("This tenant is already in a unit");
-			}
-
-			await fillVacantUnit(tx, data.unitId, data.tenantId);
-		});
+		await fillVacantUnit(db, data.unitId, data.tenantId);
 
 		return { id: data.tenantId, unitId: data.unitId };
 	});
@@ -145,12 +191,7 @@ export const removeTenantFromUnit = createServerFn({ method: "POST" })
 			.select({ id: unit.id })
 			.from(unit)
 			.innerJoin(property, eq(unit.propertyId, property.id))
-			.where(
-				and(
-					eq(unit.id, data.unitId),
-					eq(property.ownerId, context.session.user.id),
-				),
-			);
+			.where(and(eq(unit.id, data.unitId), managedBy(context.session.user)));
 
 		if (!found) {
 			throw new Error("Unit not found");
@@ -174,11 +215,11 @@ export const createTenant = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(createTenantSchema)
 	.handler(async ({ data, context }) => {
-		if (data.unitId) {
-			await assertOwnedVacantUnit(data.unitId, context.session.user.id);
-		}
-
-		await assertEmailAvailable(data.email);
+		const currentUser = context.session.user;
+		// Also stops anyone who doesn't work on a property from adding tenants
+		const { ownerId } = data.unitId
+			? await getVacantUnit(data.unitId, currentUser)
+			: await getManagedProperty(data.propertyId, currentUser);
 
 		if (data.idNumber) {
 			const [existingId] = await db
@@ -191,20 +232,14 @@ export const createTenant = createServerFn({ method: "POST" })
 			}
 		}
 
-		const now = new Date();
-		const userId = crypto.randomUUID();
 		const tenantId = crypto.randomUUID();
 
 		await db.transaction(async (tx) => {
-			await tx.insert(user).values({
-				id: userId,
+			const userId = await createPersonUser(tx, {
 				name: data.name,
 				email: data.email,
-				emailVerified: false,
 				phoneNumber: data.phoneNumber,
 				role: "tenant",
-				createdAt: now,
-				updatedAt: now,
 			});
 
 			await tx.insert(tenant).values({
@@ -214,7 +249,7 @@ export const createTenant = createServerFn({ method: "POST" })
 				nokFirstName: data.nokFirstName,
 				nokLastName: data.nokLastName,
 				nokPhoneNo: data.nokPhoneNo,
-				creatorId: context.session.user.id,
+				creatorId: ownerId,
 			});
 
 			if (data.unitId) {
@@ -229,21 +264,13 @@ export const updateTenant = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(updateTenantSchema)
 	.handler(async ({ data, context }) => {
-		const ownerId = context.session.user.id;
-
-		// Same access rule as the tenants list
 		const [found] = await db
 			.select({ userId: user.id, email: user.email })
 			.from(tenant)
 			.innerJoin(user, eq(tenant.userId, user.id))
 			.leftJoin(unit, eq(unit.tenantId, tenant.id))
 			.leftJoin(property, eq(unit.propertyId, property.id))
-			.where(
-				and(
-					eq(tenant.id, data.id),
-					or(eq(tenant.creatorId, ownerId), eq(property.ownerId, ownerId)),
-				),
-			)
+			.where(and(eq(tenant.id, data.id), visibleTenants(context.session.user)))
 			.limit(1);
 
 		if (!found) {
