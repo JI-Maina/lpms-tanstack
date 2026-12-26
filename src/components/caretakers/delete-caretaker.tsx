@@ -1,8 +1,9 @@
-import { useRouter } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { Trash2Icon } from "lucide-react";
 import { useState } from "react";
-import { deleteProperty } from "#/data/properties";
-import { Button } from "./ui/button";
+import ActionButton from "#/components/shared/action-button";
+import { deleteCaretaker } from "#/data/caretakers";
+import { Button } from "../ui/button";
 import {
 	Dialog,
 	DialogClose,
@@ -12,15 +13,15 @@ import {
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
-} from "./ui/dialog";
-import { FieldError } from "./ui/field";
+} from "../ui/dialog";
+import { FieldError } from "../ui/field";
 
-export default function DeletePropertyDialog({
-	property,
+export default function DeleteCaretakerModal({
+	caretaker,
 }: {
-	property: { id: string; name: string };
+	caretaker: { id: string; name: string; properties: { name: string }[] };
 }) {
-	const router = useRouter();
+	const queryClient = useQueryClient();
 	const [open, setOpen] = useState(false);
 	const [isDeleting, setIsDeleting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -35,38 +36,43 @@ export default function DeletePropertyDialog({
 		setError(null);
 
 		try {
-			await deleteProperty({ data: { id: property.id } });
+			await deleteCaretaker({ data: { id: caretaker.id } });
+			await Promise.all([
+				queryClient.invalidateQueries({ queryKey: ["caretakers"] }),
+				queryClient.invalidateQueries({ queryKey: ["properties"] }),
+			]);
 		} catch (error) {
 			console.error(error);
-			setError("Could not delete the property. Please try again.");
+			setError("Could not delete the caretaker. Please try again.");
 			setIsDeleting(false);
 			return;
 		}
 
 		setOpen(false);
 		setIsDeleting(false);
-		await router.invalidate();
 	}
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
 			<DialogTrigger asChild>
-				<Button
-					variant="ghost"
-					size="icon"
-					className="hover:bg-destructive/10 hover:text-destructive"
-					aria-label={`Delete ${property.name}`}
-				>
-					<Trash2Icon />
-				</Button>
+				<ActionButton
+					icon={Trash2Icon}
+					tooltip={`Delete ${caretaker.name}`}
+					color="red"
+				/>
 			</DialogTrigger>
 			<DialogContent>
 				<DialogHeader>
-					<DialogTitle>Delete Property</DialogTitle>
+					<DialogTitle>Delete Caretaker</DialogTitle>
 					<DialogDescription>
 						This will permanently delete{" "}
-						<span className="font-medium text-foreground">{property.name}</span>
-						. This can't be undone.
+						<span className="font-medium text-foreground">
+							{caretaker.name}
+						</span>
+						.{" "}
+						{caretaker.properties.length > 0 &&
+							`${caretaker.properties.map((item) => item.name).join(", ")} will have no caretaker. `}
+						This can't be undone.
 					</DialogDescription>
 				</DialogHeader>
 

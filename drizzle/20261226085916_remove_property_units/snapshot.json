@@ -1,0 +1,35 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "cced4e56-3acb-4796-b181-9834f876684b",
+  "prevIds": [
+    "9266ce76-47bb-4025-a639-6f4775340edc"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "property",
+        "units"
+      ],
+      "writes": [
+        "s|col|public.property.units",
+        "n|col|public.property.units",
+        "e|col|public.property.units"
+      ],
+      "reads": [
+        "n|tbl|public.property",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"property\",\"units\"]"
+    }
+  ]
+}

@@ -17,73 +17,77 @@ body {
   margin: 0;
 }
 
+/* The landing page's green, navy and slate, on a light page and sidebar */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.147 0.004 49.3);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.147 0.004 49.3);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.147 0.004 49.3);
-  --primary: oklch(0.214 0.009 43.1);
-  --primary-foreground: oklch(0.986 0.002 67.8);
-  --secondary: oklch(0.96 0.002 17.2);
-  --secondary-foreground: oklch(0.214 0.009 43.1);
-  --muted: oklch(0.96 0.002 17.2);
-  --muted-foreground: oklch(0.547 0.021 43.1);
-  --accent: oklch(0.96 0.002 17.2);
-  --accent-foreground: oklch(0.214 0.009 43.1);
+  color-scheme: light;
+  --background: hsl(210 20% 98%);
+  --foreground: hsl(224 71.4% 6%);
+  --card: hsl(0 0% 100%);
+  --card-foreground: hsl(224 71.4% 6%);
+  --popover: hsl(0 0% 100%);
+  --popover-foreground: hsl(224 71.4% 6%);
+  --primary: hsl(145 63% 42%);
+  --primary-foreground: hsl(0 0% 5%);
+  --secondary: hsl(220 14% 93%);
+  --secondary-foreground: hsl(215 27.9% 16.9%);
+  --muted: hsl(220 14% 95%);
+  --muted-foreground: hsl(215 16% 42%);
+  --accent: hsl(145 45% 93%);
+  --accent-foreground: hsl(150 60% 18%);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0.005 34.3);
-  --input: oklch(0.922 0.005 34.3);
-  --ring: oklch(0.714 0.014 41.2);
-  --chart-1: oklch(0.868 0.007 39.5);
-  --chart-2: oklch(0.547 0.021 43.1);
-  --chart-3: oklch(0.438 0.017 39.3);
-  --chart-4: oklch(0.367 0.016 35.7);
-  --chart-5: oklch(0.268 0.011 36.5);
+  --border: hsl(220 13% 89%);
+  --input: hsl(220 13% 84%);
+  --ring: hsl(145 63% 36%);
+  --chart-1: hsl(145 63% 34%);
+  --chart-2: hsl(213 70% 48%);
+  --chart-3: hsl(35 90% 38%);
+  --chart-4: hsl(12 70% 50%);
+  --chart-5: hsl(265 50% 55%);
   --radius: 0.625rem;
-  --sidebar: oklch(0.986 0.002 67.8);
-  --sidebar-foreground: oklch(0.147 0.004 49.3);
-  --sidebar-primary: oklch(0.214 0.009 43.1);
-  --sidebar-primary-foreground: oklch(0.986 0.002 67.8);
-  --sidebar-accent: oklch(0.96 0.002 17.2);
-  --sidebar-accent-foreground: oklch(0.214 0.009 43.1);
-  --sidebar-border: oklch(0.922 0.005 34.3);
-  --sidebar-ring: oklch(0.714 0.014 41.2);
+  --sidebar: hsl(210 20% 94%);
+  --sidebar-foreground: hsl(215 27.9% 16.9%);
+  --sidebar-primary: hsl(145 63% 26%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(145 40% 86%);
+  --sidebar-accent-foreground: hsl(150 60% 18%);
+  --sidebar-border: hsl(220 13% 86%);
+  --sidebar-ring: hsl(145 63% 36%);
 }
 
+/* Navy like the landing page, getting lighter from sidebar to page to card. src/lib/theme.ts adds the `dark` class to <html>. */
 .dark {
-  --background: oklch(0.147 0.004 49.3);
-  --foreground: oklch(0.986 0.002 67.8);
-  --card: oklch(0.214 0.009 43.1);
-  --card-foreground: oklch(0.986 0.002 67.8);
-  --popover: oklch(0.214 0.009 43.1);
-  --popover-foreground: oklch(0.986 0.002 67.8);
-  --primary: oklch(0.922 0.005 34.3);
-  --primary-foreground: oklch(0.214 0.009 43.1);
-  --secondary: oklch(0.268 0.011 36.5);
-  --secondary-foreground: oklch(0.986 0.002 67.8);
-  --muted: oklch(0.268 0.011 36.5);
-  --muted-foreground: oklch(0.714 0.014 41.2);
-  --accent: oklch(0.268 0.011 36.5);
-  --accent-foreground: oklch(0.986 0.002 67.8);
+  color-scheme: dark;
+  --background: hsl(222 45% 9%);
+  --foreground: hsl(210 20% 90%);
+  --card: hsl(221 38% 13%);
+  --card-foreground: hsl(210 20% 90%);
+  --popover: hsl(221 38% 13%);
+  --popover-foreground: hsl(210 20% 90%);
+  --primary: hsl(145 63% 42%);
+  --primary-foreground: hsl(0 0% 5%);
+  --secondary: hsl(217 30% 20%);
+  --secondary-foreground: hsl(210 20% 90%);
+  --muted: hsl(217 30% 20%);
+  --muted-foreground: hsl(217.9 10.6% 70%);
+  --accent: hsl(150 35% 15%);
+  --accent-foreground: hsl(145 55% 75%);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.547 0.021 43.1);
-  --chart-1: oklch(0.868 0.007 39.5);
-  --chart-2: oklch(0.547 0.021 43.1);
-  --chart-3: oklch(0.438 0.017 39.3);
-  --chart-4: oklch(0.367 0.016 35.7);
-  --chart-5: oklch(0.268 0.011 36.5);
-  --sidebar: oklch(0.214 0.009 43.1);
-  --sidebar-foreground: oklch(0.986 0.002 67.8);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.986 0.002 67.8);
-  --sidebar-accent: oklch(0.268 0.011 36.5);
-  --sidebar-accent-foreground: oklch(0.986 0.002 67.8);
-  --sidebar-border: oklch(1 0 0 / 10%);
-	--sidebar-ring: oklch(0.547 0.021 43.1);
+  --border: hsl(217 28% 22%);
+  --input: hsl(217 28% 28%);
+  --ring: hsl(145 63% 42%);
+  --chart-1: hsl(145 63% 42%);
+  --chart-2: hsl(213 85% 65%);
+  --chart-3: hsl(40 90% 58%);
+  --chart-4: hsl(12 80% 65%);
+  --chart-5: hsl(265 70% 74%);
+  --sidebar: hsl(224 71.4% 6%);
+  --sidebar-foreground: hsl(210 20% 90%);
+  --sidebar-primary: hsl(145 63% 42%);
+  --sidebar-primary-foreground: hsl(0 0% 5%);
+  --sidebar-accent: hsl(150 35% 13%);
+  --sidebar-accent-foreground: hsl(145 55% 68%);
+  --sidebar-border: hsl(215 27.9% 16.9%);
+  --sidebar-ring: hsl(145 63% 42%);
 }
 
 .landing {
@@ -159,6 +163,8 @@ html:has(.landing) [data-slot="sheet-overlay"] {
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  --background-image-property: url("/property.jpg");
 }
 
 @layer base {

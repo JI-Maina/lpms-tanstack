@@ -1,9 +1,12 @@
 import { useForm } from "@tanstack/react-form";
-import { useRouter } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { PlusIcon } from "lucide-react";
 import { useState } from "react";
-import { createProperty, createPropertySchema } from "#/data/properties";
-import { PropertyTextField, PropertyTypeField } from "./property-fields";
-import { Button } from "./ui/button";
+import { InputField } from "#/components/shared/fields/input-field";
+import { SelectField } from "#/components/shared/fields/select-field";
+import { createProperty } from "#/data/properties";
+import { createPropertySchema, propertyTypes } from "#/lib/schemas/property";
+import { Button } from "../ui/button";
 import {
 	Dialog,
 	DialogClose,
@@ -13,20 +16,24 @@ import {
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
-} from "./ui/dialog";
-import { FieldError } from "./ui/field";
+} from "../ui/dialog";
+import { FieldError } from "../ui/field";
+
+const propertyTypeOptions = propertyTypes.map((type) => ({
+	value: type,
+	label: type[0].toUpperCase() + type.slice(1),
+}));
 
 const emptyProperty = {
 	name: "",
 	lrl: "",
 	type: "apartment" as "apartment" | "house" | "commercial" | "mixed",
 	floors: "",
-	units: "1",
 	waterRatePerUnit: "",
 };
 
 export default function AddPropertyDialog() {
-	const router = useRouter();
+	const queryClient = useQueryClient();
 	const [open, setOpen] = useState(false);
 	const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -38,14 +45,13 @@ export default function AddPropertyDialog() {
 
 			try {
 				await createProperty({ data: value });
+				await queryClient.invalidateQueries({ queryKey: ["properties"] });
 			} catch (error) {
 				console.error(error);
 				setSubmitError("Could not add the property. Please try again.");
 				return;
 			}
-
 			handleOpenChange(false);
-			await router.invalidate();
 		},
 	});
 
@@ -61,7 +67,10 @@ export default function AddPropertyDialog() {
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
 			<DialogTrigger asChild>
-				<Button variant="outline">Add Property</Button>
+				<Button>
+					<PlusIcon />
+					Add Property
+				</Button>
 			</DialogTrigger>
 			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
 				<form
@@ -81,7 +90,7 @@ export default function AddPropertyDialog() {
 
 					<form.Field name="name">
 						{(field) => (
-							<PropertyTextField
+							<InputField
 								field={field}
 								label="Name"
 								placeholder="e.g. Sunset Apartments"
@@ -90,7 +99,7 @@ export default function AddPropertyDialog() {
 					</form.Field>
 					<form.Field name="lrl">
 						{(field) => (
-							<PropertyTextField
+							<InputField
 								field={field}
 								label="Land reference"
 								placeholder="LR number"
@@ -98,29 +107,30 @@ export default function AddPropertyDialog() {
 						)}
 					</form.Field>
 					<form.Field name="type">
-						{(field) => <PropertyTypeField field={field} />}
+						{(field) => (
+							<SelectField
+								field={field}
+								label="Type"
+								options={propertyTypeOptions}
+							/>
+						)}
 					</form.Field>
 					<div className="grid grid-cols-2 gap-3">
 						<form.Field name="floors">
 							{(field) => (
-								<PropertyTextField field={field} label="Floors" type="number" />
+								<InputField field={field} label="Floors" type="number" />
 							)}
 						</form.Field>
-						<form.Field name="units">
+						<form.Field name="waterRatePerUnit">
 							{(field) => (
-								<PropertyTextField field={field} label="Units" type="number" />
+								<InputField
+									field={field}
+									label="Water rate per unit"
+									placeholder="Optional"
+								/>
 							)}
 						</form.Field>
 					</div>
-					<form.Field name="waterRatePerUnit">
-						{(field) => (
-							<PropertyTextField
-								field={field}
-								label="Water rate per unit"
-								placeholder="Optional"
-							/>
-						)}
-					</form.Field>
 
 					{submitError && <FieldError>{submitError}</FieldError>}
 

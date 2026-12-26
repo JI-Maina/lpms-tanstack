@@ -1,15 +1,15 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { Building2Icon } from "lucide-react";
 
-import AddPropertyDialog from "#/components/add-property";
-import DeletePropertyDialog from "#/components/delete-property";
-import EditPropertyDialog from "#/components/edit-property";
+import AddPropertyDialog from "#/components/properties/add-property";
+import DeletePropertyDialog from "#/components/properties/delete-property";
+import EditPropertyDialog from "#/components/properties/edit-property";
 import { Button } from "#/components/ui/button";
 import { getProperties } from "#/data/properties";
 import { getSession } from "#/lib/auth.functions";
 import { signOut } from "#/lib/auth-client";
 
-export const Route = createFileRoute("/dashboard")({
+export const Route = createFileRoute("/dashboard/")({
 	beforeLoad: async ({ location }) => {
 		const session = await getSession();
 		if (!session) {
@@ -65,7 +65,7 @@ function Dashboard() {
 						</p>
 					</div>
 				) : (
-					<ul className="divide-y overflow-hidden rounded-xl border bg-card shadow-xs">
+					<ul className="divide-y overflow-hidden rounded-xl border bg-card shadow-sm">
 						{properties.map((property) => (
 							<li
 								key={property.id}
@@ -77,7 +77,9 @@ function Dashboard() {
 								<div className="min-w-0 flex-1">
 									<p className="truncate font-medium">{property.name}</p>
 									<p className="truncate text-sm text-muted-foreground">
-										{property.units} units
+										{property.units === 1
+											? "1 unit"
+											: `${property.units} units`}
 										{property.lrl ? ` · ${property.lrl}` : ""}
 									</p>
 								</div>
