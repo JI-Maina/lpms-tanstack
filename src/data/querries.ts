@@ -3,6 +3,7 @@ import type { InvoiceDraftsInput } from "#/lib/schemas/invoice";
 import { getTenantBalances } from "./balances";
 import { getBills } from "./bills";
 import { getCaretakers } from "./caretakers";
+import { getDashboard } from "./dashboard";
 import { getInvoiceDrafts, getInvoices } from "./invoices";
 import { getMaintenance } from "./maintenance";
 import { getMeterReadings } from "./meter-readings";
@@ -10,6 +11,12 @@ import { getPaymentAccounts } from "./payment-accounts";
 import { getPayments } from "./payments";
 import { getProperties, getProperty } from "./properties";
 import { getAvailableTenants, getTenants } from "./tenants";
+
+// Its page always refetches it, because nearly every change affects it
+export const dashboardQueryOptions = queryOptions({
+	queryKey: ["dashboard"],
+	queryFn: () => getDashboard(),
+});
 
 export const propertiesQueryOptions = queryOptions({
 	queryKey: ["properties"],

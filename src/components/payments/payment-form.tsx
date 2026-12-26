@@ -103,6 +103,7 @@ export default function PaymentForm({
 				await Promise.all([
 					queryClient.invalidateQueries({ queryKey: ["payments"] }),
 					queryClient.invalidateQueries({ queryKey: ["balances"] }),
+					queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
 				]);
 			} catch (error) {
 				console.error(error);

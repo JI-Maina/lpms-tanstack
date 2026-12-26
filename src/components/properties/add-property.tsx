@@ -45,7 +45,10 @@ export default function AddPropertyDialog() {
 
 			try {
 				await createProperty({ data: value });
-				await queryClient.invalidateQueries({ queryKey: ["properties"] });
+				await Promise.all([
+					queryClient.invalidateQueries({ queryKey: ["properties"] }),
+					queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+				]);
 			} catch (error) {
 				console.error(error);
 				setSubmitError("Could not add the property. Please try again.");

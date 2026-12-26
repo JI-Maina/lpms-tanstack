@@ -39,7 +39,8 @@ export function sumAmounts(amounts: string[]) {
 	return (cents / 100).toFixed(2);
 }
 
-function shiftMonth(month: string, months: number) {
+// Takes and returns YYYY-MM
+export function shiftMonth(month: string, months: number) {
 	const [year, monthNumber] = month.split("-").map(Number);
 
 	return new Date(Date.UTC(year, monthNumber - 1 + months, 1))

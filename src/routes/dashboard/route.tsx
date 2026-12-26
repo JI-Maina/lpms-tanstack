@@ -1,4 +1,9 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Outlet,
+	redirect,
+	useMatchRoute,
+} from "@tanstack/react-router";
 import SelectProperty from "#/components/shared/select-property";
 import { AppSidebar } from "#/components/sidebar/app-sidebar";
 import {
@@ -39,6 +44,9 @@ export const Route = createFileRoute("/dashboard")({
 
 function RouteComponent() {
 	const property = useCurrentProperty();
+	const matchRoute = useMatchRoute();
+	// The dashboard itself is about every property, so there is none to choose
+	const isDashboard = Boolean(matchRoute({ to: "/dashboard" }));
 
 	return (
 		<SidebarProvider>
@@ -66,7 +74,9 @@ function RouteComponent() {
 							</BreadcrumbList>
 						</Breadcrumb> */}
 					</div>
-					{property ? <SelectProperty value={property.id} /> : null}
+					{property && !isDashboard ? (
+						<SelectProperty value={property.id} />
+					) : null}
 				</header>
 
 				<div className="">
