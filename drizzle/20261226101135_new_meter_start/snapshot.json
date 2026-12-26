@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "147b2b0a-ec2e-47c3-adc1-4efcce951d64",
+  "prevIds": [
+    "76549d11-99c9-471a-b7dd-cf79abbee0fd"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "meter_reading",
+        "new_meter_start"
+      ],
+      "writes": [
+        "s|col|public.meter_reading.new_meter_start",
+        "n|col|public.meter_reading.new_meter_start",
+        "e|col|public.meter_reading.new_meter_start"
+      ],
+      "reads": [
+        "n|tbl|public.meter_reading",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meter_reading",
+        "name": "new_meter_start",
+        "type": "numeric(10,3)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

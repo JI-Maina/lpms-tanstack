@@ -2,9 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import db from "#/db";
-import { property, unit } from "#/db/schema";
+import { maintenance, property, unit } from "#/db/schema";
 import { createUnitSchema, updateUnitSchema } from "#/lib/schemas/unit";
 import { authFnMiddleware } from "#/middlewares/auth";
+import { toDeleteError } from "./delete-errors";
 
 async function getOwnedProperty(propertyId: string, ownerId: string) {
 	const [found] = await db
@@ -23,6 +24,7 @@ async function getOwnedUnit(unitId: string, ownerId: string) {
 	const [found] = await db
 		.select({
 			id: unit.id,
+			name: unit.name,
 			propertyId: unit.propertyId,
 		})
 		.from(unit)
@@ -83,12 +85,21 @@ export const deleteUnit = createServerFn({ method: "POST" })
 	.middleware([authFnMiddleware])
 	.validator(z.object({ id: z.string().min(1) }))
 	.handler(async ({ data, context }) => {
-		await getOwnedUnit(data.id, context.session.user.id);
+		const found = await getOwnedUnit(data.id, context.session.user.id);
 
-		const [deleted] = await db
-			.delete(unit)
-			.where(eq(unit.id, data.id))
-			.returning({ id: unit.id });
+		// The unit's maintenance jobs are kept, with the name of the unit they were for
+		try {
+			await db.transaction(async (tx) => {
+				await tx
+					.update(maintenance)
+					.set({ deletedUnitName: found.name })
+					.where(eq(maintenance.unitId, data.id));
 
-		return deleted;
+				await tx.delete(unit).where(eq(unit.id, data.id));
+			});
+		} catch (error) {
+			throw toDeleteError(error, "unit");
+		}
+
+		return { id: data.id };
 	});

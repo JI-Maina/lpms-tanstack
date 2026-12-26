@@ -84,6 +84,11 @@ function EditPropertyForm({
 				await Promise.all([
 					queryClient.invalidateQueries({ queryKey: ["properties"] }),
 					queryClient.invalidateQueries({ queryKey: ["tenants"] }),
+					queryClient.invalidateQueries({ queryKey: ["maintenance"] }),
+					queryClient.invalidateQueries({ queryKey: ["payments"] }),
+					queryClient.invalidateQueries({ queryKey: ["bills"] }),
+					queryClient.invalidateQueries({ queryKey: ["invoices"] }),
+					queryClient.invalidateQueries({ queryKey: ["balances"] }),
 				]);
 			} catch (error) {
 				console.error(error);

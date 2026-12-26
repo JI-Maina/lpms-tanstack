@@ -65,7 +65,7 @@ function SelectCaretaker({
 		data: caretakers = [],
 		isPending,
 		isError,
-	} = useQuery(caretakersQueryOptions);
+	} = useQuery(caretakersQueryOptions());
 
 	async function handleAdd(caretakerId: string) {
 		await assignCaretakerToProperty({

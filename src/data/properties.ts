@@ -8,6 +8,7 @@ import {
 	type PropertyInput,
 } from "#/lib/schemas/property";
 import { authFnMiddleware } from "#/middlewares/auth";
+import { toDeleteError } from "./delete-errors";
 
 function toPropertyValues(data: PropertyInput) {
 	return {
@@ -129,7 +130,10 @@ export const deleteProperty = createServerFn({ method: "POST" })
 					eq(property.ownerId, context.session.user.id),
 				),
 			)
-			.returning({ id: property.id });
+			.returning({ id: property.id })
+			.catch((error) => {
+				throw toDeleteError(error, "property");
+			});
 
 		if (!deleted) {
 			throw new Error("Property not found");

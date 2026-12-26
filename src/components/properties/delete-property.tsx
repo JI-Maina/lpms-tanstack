@@ -40,10 +40,18 @@ export default function DeletePropertyDialog({
 			await Promise.all([
 				queryClient.invalidateQueries({ queryKey: ["properties"] }),
 				queryClient.invalidateQueries({ queryKey: ["tenants"] }),
+				queryClient.invalidateQueries({ queryKey: ["maintenance"] }),
+				queryClient.invalidateQueries({ queryKey: ["bills"] }),
+				queryClient.invalidateQueries({ queryKey: ["balances"] }),
+				queryClient.invalidateQueries({ queryKey: ["payment-accounts"] }),
 			]);
 		} catch (error) {
 			console.error(error);
-			setError("Could not delete the property. Please try again.");
+			setError(
+				error instanceof Error
+					? error.message
+					: "Could not delete the property. Please try again.",
+			);
 			setIsDeleting(false);
 			return;
 		}
@@ -67,7 +75,8 @@ export default function DeletePropertyDialog({
 					<DialogDescription>
 						This will permanently delete{" "}
 						<span className="font-medium text-foreground">{property.name}</span>
-						. This can't be undone.
+						, including its units, payment details and maintenance records. This
+						can't be undone.
 					</DialogDescription>
 				</DialogHeader>
 

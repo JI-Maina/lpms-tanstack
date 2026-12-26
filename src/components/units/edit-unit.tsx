@@ -1,10 +1,9 @@
 import { useForm } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
-import { PencilIcon } from "lucide-react";
 import { useState } from "react";
-import ActionButton from "#/components/shared/action-button";
 import { InputField } from "#/components/shared/fields/input-field";
 import { SelectField } from "#/components/shared/fields/select-field";
+import type { MenuDialogProps } from "#/components/shared/menu-dialog-props";
 import { updateUnit } from "#/data/units";
 import { unitTypes, updateUnitSchema } from "#/lib/schemas/unit";
 import { Button } from "../ui/button";
@@ -16,7 +15,6 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-	DialogTrigger,
 } from "../ui/dialog";
 import { FieldError } from "../ui/field";
 
@@ -30,7 +28,7 @@ const unitTypeOptions = unitTypes.map((type) => ({
 		.join(" "),
 }));
 
-type Unit = {
+export type Unit = {
 	id: string;
 	name: string;
 	type: (typeof unitTypes)[number];
@@ -42,26 +40,23 @@ type Unit = {
 export default function EditUnitDialog({
 	unit,
 	propertyId,
+	open,
+	onOpenChange,
+	onCloseAutoFocus,
 }: {
 	unit: Unit;
 	propertyId: string;
-}) {
-	const [open, setOpen] = useState(false);
-
+} & MenuDialogProps) {
 	return (
-		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger asChild>
-				<ActionButton
-					icon={PencilIcon}
-					tooltip={`Edit ${unit.name}`}
-					color="blue"
-				/>
-			</DialogTrigger>
-			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+		<Dialog open={open} onOpenChange={onOpenChange}>
+			<DialogContent
+				className="max-h-[90vh] overflow-y-auto sm:max-w-md"
+				onCloseAutoFocus={onCloseAutoFocus}
+			>
 				<EditUnitForm
 					unit={unit}
 					propertyId={propertyId}
-					onSaved={() => setOpen(false)}
+					onSaved={() => onOpenChange(false)}
 				/>
 			</DialogContent>
 		</Dialog>
@@ -101,6 +96,11 @@ function EditUnitForm({
 						queryKey: ["properties", propertyId],
 					}),
 					queryClient.invalidateQueries({ queryKey: ["tenants"] }),
+					queryClient.invalidateQueries({ queryKey: ["maintenance"] }),
+					queryClient.invalidateQueries({ queryKey: ["payments"] }),
+					queryClient.invalidateQueries({ queryKey: ["bills"] }),
+					queryClient.invalidateQueries({ queryKey: ["invoices"] }),
+					queryClient.invalidateQueries({ queryKey: ["balances"] }),
 				]);
 			} catch (error) {
 				console.error(error);

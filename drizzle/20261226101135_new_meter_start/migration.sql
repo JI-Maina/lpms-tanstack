@@ -1,0 +1,1 @@
+ALTER TABLE "meter_reading" ADD COLUMN "new_meter_start" numeric(10,3);

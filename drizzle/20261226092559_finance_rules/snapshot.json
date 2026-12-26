@@ -1,0 +1,406 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "50c12521-a7cb-41bf-b922-0ddba8848a11",
+  "prevIds": [
+    "39155b15-40f6-40d1-9216-384363ac245d"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "payment_method"
+      ],
+      "writes": [
+        "s|enum|public.payment_method",
+        "n|enum|public.payment_method",
+        "e|enum|public.payment_method",
+        "n|type|public.payment_method"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "payment_type"
+      ],
+      "writes": [
+        "s|enum|public.payment_type",
+        "n|enum|public.payment_type",
+        "e|enum|public.payment_type",
+        "n|type|public.payment_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "invoice",
+        "invoice_unitId_idx"
+      ],
+      "writes": [
+        "s|idx|public.invoice_unitId_idx",
+        "n|idx|public.invoice_unitId_idx",
+        "e|idx|public.invoice_unitId_idx",
+        "n|rel|public.invoice_unitId_idx"
+      ],
+      "reads": [
+        "e|tbl|public.invoice",
+        "n|sch|public",
+        "e|col|public.invoice.unit_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "invoice_bill",
+        "invoice_bill_billId_idx"
+      ],
+      "writes": [
+        "s|idx|public.invoice_bill_billId_idx",
+        "n|idx|public.invoice_bill_billId_idx",
+        "e|idx|public.invoice_bill_billId_idx",
+        "n|rel|public.invoice_bill_billId_idx"
+      ],
+      "reads": [
+        "e|tbl|public.invoice_bill",
+        "n|sch|public",
+        "e|col|public.invoice_bill.bill_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "invoice",
+        "billing_month"
+      ],
+      "writes": [
+        "s|col|public.invoice.billing_month",
+        "n|col|public.invoice.billing_month",
+        "e|col|public.invoice.billing_month"
+      ],
+      "reads": [
+        "n|tbl|public.invoice",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "payment",
+        "payment_for"
+      ],
+      "writes": [
+        "s|colprop|public.payment.payment_for.type",
+        "s|colprop|public.payment.payment_for.default"
+      ],
+      "reads": [
+        "n|tbl|public.payment",
+        "n|sch|public",
+        "n|col|public.payment.payment_for",
+        "n|enum|public.payment_type"
+      ],
+      "sqlHash": "6cce3b8ebd1d2da2"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "payment",
+        "method"
+      ],
+      "writes": [
+        "s|colprop|public.payment.method.type",
+        "s|colprop|public.payment.method.default"
+      ],
+      "reads": [
+        "n|tbl|public.payment",
+        "n|sch|public",
+        "n|col|public.payment.method",
+        "n|enum|public.payment_method"
+      ],
+      "sqlHash": "0baadcc2382edf45"
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "invoice"
+      ],
+      "writes": [
+        "s|uq|public.invoice.invoice_unit_tenant_month_unique",
+        "n|uq|public.invoice.invoice_unit_tenant_month_unique",
+        "e|uq|public.invoice.invoice_unit_tenant_month_unique",
+        "n|con|public.invoice.invoice_unit_tenant_month_unique",
+        "n|rel|public.invoice_unit_tenant_month_unique"
+      ],
+      "reads": [
+        "n|tbl|public.invoice",
+        "n|sch|public",
+        "n|col|public.invoice.unit_id",
+        "n|col|public.invoice.tenant_id",
+        "n|col|public.invoice.billing_month"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "invoice_bill"
+      ],
+      "writes": [
+        "s|uq|public.invoice_bill.invoice_bill_billId_unique",
+        "n|uq|public.invoice_bill.invoice_bill_billId_unique",
+        "e|uq|public.invoice_bill.invoice_bill_billId_unique",
+        "n|con|public.invoice_bill.invoice_bill_billId_unique",
+        "n|rel|public.invoice_bill_billId_unique"
+      ],
+      "reads": [
+        "n|tbl|public.invoice_bill",
+        "n|sch|public",
+        "n|col|public.invoice_bill.bill_id"
+      ]
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bill"
+      ],
+      "writes": [
+        "s|fk|public.bill.bill_unit_id_unit_id_fkey",
+        "n|fk|public.bill.bill_unit_id_unit_id_fkey",
+        "e|fk|public.bill.bill_unit_id_unit_id_fkey",
+        "n|con|public.bill.bill_unit_id_unit_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bill",
+        "n|sch|public",
+        "n|tbl|public.unit",
+        "n|sch|public",
+        "n|col|public.bill.unit_id",
+        "n|col|public.unit.id",
+        "e|uniqueness|public.unit.id"
+      ],
+      "sqlHash": "9b7c83353b99eb3f"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "invoice"
+      ],
+      "writes": [
+        "s|fk|public.invoice.invoice_unit_id_unit_id_fkey",
+        "n|fk|public.invoice.invoice_unit_id_unit_id_fkey",
+        "e|fk|public.invoice.invoice_unit_id_unit_id_fkey",
+        "n|con|public.invoice.invoice_unit_id_unit_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.invoice",
+        "n|sch|public",
+        "n|tbl|public.unit",
+        "n|sch|public",
+        "n|col|public.invoice.unit_id",
+        "n|col|public.unit.id",
+        "e|uniqueness|public.unit.id"
+      ],
+      "sqlHash": "2917f426b7bc0fbb"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "payment"
+      ],
+      "writes": [
+        "s|fk|public.payment.payment_unit_id_unit_id_fkey",
+        "n|fk|public.payment.payment_unit_id_unit_id_fkey",
+        "e|fk|public.payment.payment_unit_id_unit_id_fkey",
+        "n|con|public.payment.payment_unit_id_unit_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.payment",
+        "n|sch|public",
+        "n|tbl|public.unit",
+        "n|sch|public",
+        "n|col|public.payment.unit_id",
+        "n|col|public.unit.id",
+        "e|uniqueness|public.unit.id"
+      ],
+      "sqlHash": "611c4644a8948b10"
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "invoice"
+      ],
+      "writes": [
+        "s|ck|public.invoice.invoice_billing_month_check",
+        "n|ck|public.invoice.invoice_billing_month_check",
+        "e|ck|public.invoice.invoice_billing_month_check",
+        "n|con|public.invoice.invoice_billing_month_check"
+      ],
+      "reads": [
+        "n|tbl|public.invoice",
+        "n|sch|public",
+        "n|col|public.invoice.billing_month"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "payment_method",
+        "values": [
+          "cash",
+          "mpesa",
+          "bank"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "payment_type",
+        "values": [
+          "rent_and_bills",
+          "deposit"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "invoice",
+        "name": "billing_month",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "invoice",
+        "name": "invoice_unit_tenant_month_unique",
+        "nameExplicit": true,
+        "columns": [
+          "unit_id",
+          "tenant_id",
+          "billing_month"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "invoice_bill",
+        "name": "invoice_bill_billId_unique",
+        "nameExplicit": true,
+        "columns": [
+          "bill_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "invoice",
+        "name": "invoice_billing_month_check",
+        "value": "extract(day from \"billing_month\") = 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"invoice_unitId_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"invoice_bill_billId_idx\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"payment\",\"payment_for\"]",
+      "set": {
+        "type": "payment_type",
+        "typeSchema": "public"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"payment\",\"method\"]",
+      "set": {
+        "type": "payment_method",
+        "typeSchema": "public"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"bill\",\"bill_unit_id_unit_id_fkey\"]",
+      "set": {
+        "onDelete": "RESTRICT"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"invoice\",\"invoice_unit_id_unit_id_fkey\"]",
+      "set": {
+        "onDelete": "RESTRICT"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"payment\",\"payment_unit_id_unit_id_fkey\"]",
+      "set": {
+        "onDelete": "RESTRICT"
+      }
+    }
+  ]
+}

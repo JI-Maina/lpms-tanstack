@@ -1,8 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { and, asc, eq, isNull, ne, or } from "drizzle-orm";
-import type Database from "#/db";
 import db from "#/db";
 import { property, tenant, unit, user } from "#/db/schema";
+import type { Transaction } from "#/db/transaction";
+import { propertyScopeSchema } from "#/lib/schemas/property";
 import {
 	assignTenantSchema,
 	createTenantSchema,
@@ -11,11 +12,6 @@ import {
 } from "#/lib/schemas/tenant";
 import { authFnMiddleware } from "#/middlewares/auth";
 import { assertEmailAvailable, assertEmailCanChange } from "./user-checks";
-
-// Uses the type-only import: referencing `db` here would pull it into the browser bundle
-type Transaction = Parameters<
-	Parameters<(typeof Database)["transaction"]>[0]
->[0];
 
 async function assertOwnedVacantUnit(unitId: string, ownerId: string) {
 	const [found] = await db
@@ -50,10 +46,12 @@ async function fillVacantUnit(
 	}
 }
 
-// Tenants the signed-in user created, plus anyone living in one of their units
+// Tenants the signed-in user created, plus anyone living in one of their units.
+// With a property, only the tenants living there
 export const getTenants = createServerFn({ method: "GET" })
 	.middleware([authFnMiddleware])
-	.handler(async ({ context }) => {
+	.validator(propertyScopeSchema)
+	.handler(async ({ data, context }) => {
 		const userId = context.session.user.id;
 
 		return db
@@ -73,7 +71,12 @@ export const getTenants = createServerFn({ method: "GET" })
 			.innerJoin(user, eq(tenant.userId, user.id))
 			.leftJoin(unit, eq(unit.tenantId, tenant.id))
 			.leftJoin(property, eq(unit.propertyId, property.id))
-			.where(or(eq(tenant.creatorId, userId), eq(property.ownerId, userId)))
+			.where(
+				and(
+					or(eq(tenant.creatorId, userId), eq(property.ownerId, userId)),
+					data.propertyId ? eq(property.id, data.propertyId) : undefined,
+				),
+			)
 			.orderBy(asc(user.name));
 	});
 

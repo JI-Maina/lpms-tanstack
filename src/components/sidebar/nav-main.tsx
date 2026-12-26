@@ -17,9 +17,11 @@ import {
 	useSidebar,
 } from "#/components/ui/sidebar";
 
-function isCurrentPage(url: string, pathname: string) {
-	// Every page starts with /dashboard, so that link has to match exactly
-	if (url === "/dashboard") {
+function isCurrentPage(
+	{ url, exact }: { url: string; exact?: boolean },
+	pathname: string,
+) {
+	if (exact) {
 		return pathname.replace(/\/$/, "") === url;
 	}
 
@@ -33,6 +35,8 @@ export function NavMain({
 		title: string;
 		url: string;
 		icon: React.ReactNode;
+		// For links that other pages' URLs start with, like /dashboard
+		exact?: boolean;
 		isActive?: boolean;
 		items?: {
 			title: string;
@@ -52,7 +56,7 @@ export function NavMain({
 							<SidebarMenuButton
 								asChild
 								tooltip={item.title}
-								isActive={isCurrentPage(item.url, pathname)}
+								isActive={isCurrentPage(item, pathname)}
 							>
 								{item.url.startsWith("/") ? (
 									<Link to={item.url} onClick={() => setOpenMobile(false)}>

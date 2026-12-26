@@ -5,19 +5,27 @@ import { useState } from "react";
 import CreateCaretakerModal from "#/components/caretakers/create-caretaker";
 import DeleteCaretakerModal from "#/components/caretakers/delete-caretaker";
 import EditCaretakerModal from "#/components/caretakers/edit-caretaker";
+import PropertyCaretakerModal from "#/components/caretakers/property-caretaker";
+import AllPropertiesButton from "#/components/shared/all-properties-button";
 import PageHeader from "#/components/shared/page-header";
 import Search from "#/components/shared/search";
 import { caretakersQueryOptions } from "#/data/querries";
+import { usePropertyScope } from "#/hooks/use-property-scope";
 
-export const Route = createFileRoute("/dashboard/caretakers/")({
-	loader: async ({ context }) => {
-		await context.queryClient.query(caretakersQueryOptions);
+export const Route = createFileRoute("/dashboard/$propertyId/caretakers/")({
+	loaderDeps: ({ search }) => ({ all: search.all }),
+	loader: async ({ context, params, deps }) => {
+		const scopeId = deps.all ? undefined : params.propertyId;
+		await context.queryClient.query(caretakersQueryOptions(scopeId));
 	},
 	component: CaretakersPage,
 });
 
 function CaretakersPage() {
-	const { data: caretakers } = useSuspenseQuery(caretakersQueryOptions);
+	const { all, property, scopeId, scopeLabel } = usePropertyScope();
+	const { data: caretakers } = useSuspenseQuery(
+		caretakersQueryOptions(scopeId),
+	);
 	const [query, setQuery] = useState("");
 
 	const normalizedQuery = query.trim().toLowerCase();
@@ -37,18 +45,27 @@ function CaretakersPage() {
 		<main className="flex flex-col gap-6 px-4 py-6 md:px-6">
 			<PageHeader
 				title="Caretakers"
-				description={
+				description={`${scopeLabel} · ${
 					caretakers.length === 1
 						? "1 caretaker"
 						: `${caretakers.length} caretakers`
-				}
+				}`}
 			>
+				<AllPropertiesButton />
 				<Search
 					value={query}
 					onChange={setQuery}
 					placeholder="Search caretakers"
 				/>
-				<CreateCaretakerModal />
+				{all ? (
+					<CreateCaretakerModal />
+				) : (
+					// A property can only have one caretaker
+					property &&
+					!property.caretakerId && (
+						<PropertyCaretakerModal property={property} />
+					)
+				)}
 			</PageHeader>
 
 			{caretakers.length <= 0 ? (
@@ -56,7 +73,9 @@ function CaretakersPage() {
 					<UsersIcon className="mb-3 size-8 text-muted-foreground" />
 					<p className="font-medium">No caretakers yet</p>
 					<p className="text-sm text-muted-foreground">
-						Create your first caretaker to get started.
+						{all
+							? "Create your first caretaker to get started."
+							: "Add someone to look after this property."}
 					</p>
 				</div>
 			) : filteredCaretakers.length <= 0 ? (
@@ -95,7 +114,7 @@ function CaretakersPage() {
 												{caretaker.properties.map((property) => (
 													<Link
 														key={property.id}
-														to="/dashboard/properties/$propertyId"
+														to="/dashboard/$propertyId"
 														params={{ propertyId: property.id }}
 														className="underline-offset-4 hover:underline"
 													>

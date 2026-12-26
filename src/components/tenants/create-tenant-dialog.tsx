@@ -4,7 +4,11 @@ import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog";
 import TenantForm from "./tenant-form";
 
-export default function CreateTenantDialog() {
+export default function CreateTenantDialog({
+	onCreated,
+}: {
+	onCreated?: () => void;
+}) {
 	const [open, setOpen] = useState(false);
 
 	return (
@@ -18,7 +22,10 @@ export default function CreateTenantDialog() {
 			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
 				<TenantForm
 					onCancel={() => setOpen(false)}
-					onSaved={() => setOpen(false)}
+					onSaved={() => {
+						setOpen(false);
+						onCreated?.();
+					}}
 				/>
 			</DialogContent>
 		</Dialog>

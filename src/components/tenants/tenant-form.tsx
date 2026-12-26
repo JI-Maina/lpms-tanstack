@@ -65,6 +65,10 @@ export default function TenantForm({
 
 				await Promise.all([
 					queryClient.invalidateQueries({ queryKey: ["tenants"] }),
+					queryClient.invalidateQueries({ queryKey: ["payments"] }),
+					queryClient.invalidateQueries({ queryKey: ["bills"] }),
+					queryClient.invalidateQueries({ queryKey: ["invoices"] }),
+					queryClient.invalidateQueries({ queryKey: ["balances"] }),
 					propertyId &&
 						queryClient.invalidateQueries({
 							queryKey: ["properties", propertyId],

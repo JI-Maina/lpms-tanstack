@@ -13,11 +13,18 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardRouteRouteImport } from './routes/dashboard/route'
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
+import { Route as DashboardPropertyIdRouteRouteImport } from './routes/dashboard/$propertyId/route'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
-import { Route as DashboardCaretakersIndexRouteImport } from './routes/dashboard/caretakers/index'
+import { Route as DashboardPropertyIdIndexRouteImport } from './routes/dashboard/$propertyId/index'
 import { Route as DashboardPropertiesIndexRouteImport } from './routes/dashboard/properties/index'
-import { Route as DashboardTenantsIndexRouteImport } from './routes/dashboard/tenants/index'
-import { Route as DashboardPropertiesPropertyIdIndexRouteImport } from './routes/dashboard/properties/$propertyId/index'
+import { Route as DashboardPropertyIdBalancesIndexRouteImport } from './routes/dashboard/$propertyId/balances/index'
+import { Route as DashboardPropertyIdBillsIndexRouteImport } from './routes/dashboard/$propertyId/bills/index'
+import { Route as DashboardPropertyIdCaretakersIndexRouteImport } from './routes/dashboard/$propertyId/caretakers/index'
+import { Route as DashboardPropertyIdInvoicesIndexRouteImport } from './routes/dashboard/$propertyId/invoices/index'
+import { Route as DashboardPropertyIdMaintenanceIndexRouteImport } from './routes/dashboard/$propertyId/maintenance/index'
+import { Route as DashboardPropertyIdPaymentsIndexRouteImport } from './routes/dashboard/$propertyId/payments/index'
+import { Route as DashboardPropertyIdStatementsIndexRouteImport } from './routes/dashboard/$propertyId/statements/index'
+import { Route as DashboardPropertyIdTenantsIndexRouteImport } from './routes/dashboard/$propertyId/tenants/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -39,16 +46,22 @@ const DashboardIndexRoute = DashboardIndexRouteImport.update({
   path: '/',
   getParentRoute: () => DashboardRouteRoute,
 } as any)
+const DashboardPropertyIdRouteRoute =
+  DashboardPropertyIdRouteRouteImport.update({
+    id: '/$propertyId',
+    path: '/$propertyId',
+    getParentRoute: () => DashboardRouteRoute,
+  } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DashboardCaretakersIndexRoute =
-  DashboardCaretakersIndexRouteImport.update({
-    id: '/caretakers/',
-    path: '/caretakers/',
-    getParentRoute: () => DashboardRouteRoute,
+const DashboardPropertyIdIndexRoute =
+  DashboardPropertyIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => DashboardPropertyIdRouteRoute,
   } as any)
 const DashboardPropertiesIndexRoute =
   DashboardPropertiesIndexRouteImport.update({
@@ -56,84 +69,161 @@ const DashboardPropertiesIndexRoute =
     path: '/properties/',
     getParentRoute: () => DashboardRouteRoute,
   } as any)
-const DashboardTenantsIndexRoute = DashboardTenantsIndexRouteImport.update({
-  id: '/tenants/',
-  path: '/tenants/',
-  getParentRoute: () => DashboardRouteRoute,
-} as any)
-const DashboardPropertiesPropertyIdIndexRoute =
-  DashboardPropertiesPropertyIdIndexRouteImport.update({
-    id: '/properties/$propertyId/',
-    path: '/properties/$propertyId/',
-    getParentRoute: () => DashboardRouteRoute,
+const DashboardPropertyIdBalancesIndexRoute =
+  DashboardPropertyIdBalancesIndexRouteImport.update({
+    id: '/balances/',
+    path: '/balances/',
+    getParentRoute: () => DashboardPropertyIdRouteRoute,
+  } as any)
+const DashboardPropertyIdBillsIndexRoute =
+  DashboardPropertyIdBillsIndexRouteImport.update({
+    id: '/bills/',
+    path: '/bills/',
+    getParentRoute: () => DashboardPropertyIdRouteRoute,
+  } as any)
+const DashboardPropertyIdCaretakersIndexRoute =
+  DashboardPropertyIdCaretakersIndexRouteImport.update({
+    id: '/caretakers/',
+    path: '/caretakers/',
+    getParentRoute: () => DashboardPropertyIdRouteRoute,
+  } as any)
+const DashboardPropertyIdInvoicesIndexRoute =
+  DashboardPropertyIdInvoicesIndexRouteImport.update({
+    id: '/invoices/',
+    path: '/invoices/',
+    getParentRoute: () => DashboardPropertyIdRouteRoute,
+  } as any)
+const DashboardPropertyIdMaintenanceIndexRoute =
+  DashboardPropertyIdMaintenanceIndexRouteImport.update({
+    id: '/maintenance/',
+    path: '/maintenance/',
+    getParentRoute: () => DashboardPropertyIdRouteRoute,
+  } as any)
+const DashboardPropertyIdPaymentsIndexRoute =
+  DashboardPropertyIdPaymentsIndexRouteImport.update({
+    id: '/payments/',
+    path: '/payments/',
+    getParentRoute: () => DashboardPropertyIdRouteRoute,
+  } as any)
+const DashboardPropertyIdStatementsIndexRoute =
+  DashboardPropertyIdStatementsIndexRouteImport.update({
+    id: '/statements/',
+    path: '/statements/',
+    getParentRoute: () => DashboardPropertyIdRouteRoute,
+  } as any)
+const DashboardPropertyIdTenantsIndexRoute =
+  DashboardPropertyIdTenantsIndexRouteImport.update({
+    id: '/tenants/',
+    path: '/tenants/',
+    getParentRoute: () => DashboardPropertyIdRouteRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRouteRouteWithChildren
+  '/dashboard/$propertyId': typeof DashboardPropertyIdRouteRouteWithChildren
   '/login': typeof AuthLoginRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/dashboard/caretakers/': typeof DashboardCaretakersIndexRoute
+  '/dashboard/$propertyId/': typeof DashboardPropertyIdIndexRoute
   '/dashboard/properties/': typeof DashboardPropertiesIndexRoute
-  '/dashboard/tenants/': typeof DashboardTenantsIndexRoute
-  '/dashboard/properties/$propertyId/': typeof DashboardPropertiesPropertyIdIndexRoute
+  '/dashboard/$propertyId/balances/': typeof DashboardPropertyIdBalancesIndexRoute
+  '/dashboard/$propertyId/bills/': typeof DashboardPropertyIdBillsIndexRoute
+  '/dashboard/$propertyId/caretakers/': typeof DashboardPropertyIdCaretakersIndexRoute
+  '/dashboard/$propertyId/invoices/': typeof DashboardPropertyIdInvoicesIndexRoute
+  '/dashboard/$propertyId/maintenance/': typeof DashboardPropertyIdMaintenanceIndexRoute
+  '/dashboard/$propertyId/payments/': typeof DashboardPropertyIdPaymentsIndexRoute
+  '/dashboard/$propertyId/statements/': typeof DashboardPropertyIdStatementsIndexRoute
+  '/dashboard/$propertyId/tenants/': typeof DashboardPropertyIdTenantsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof AuthLoginRoute
   '/dashboard': typeof DashboardIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/dashboard/caretakers': typeof DashboardCaretakersIndexRoute
+  '/dashboard/$propertyId': typeof DashboardPropertyIdIndexRoute
   '/dashboard/properties': typeof DashboardPropertiesIndexRoute
-  '/dashboard/tenants': typeof DashboardTenantsIndexRoute
-  '/dashboard/properties/$propertyId': typeof DashboardPropertiesPropertyIdIndexRoute
+  '/dashboard/$propertyId/balances': typeof DashboardPropertyIdBalancesIndexRoute
+  '/dashboard/$propertyId/bills': typeof DashboardPropertyIdBillsIndexRoute
+  '/dashboard/$propertyId/caretakers': typeof DashboardPropertyIdCaretakersIndexRoute
+  '/dashboard/$propertyId/invoices': typeof DashboardPropertyIdInvoicesIndexRoute
+  '/dashboard/$propertyId/maintenance': typeof DashboardPropertyIdMaintenanceIndexRoute
+  '/dashboard/$propertyId/payments': typeof DashboardPropertyIdPaymentsIndexRoute
+  '/dashboard/$propertyId/statements': typeof DashboardPropertyIdStatementsIndexRoute
+  '/dashboard/$propertyId/tenants': typeof DashboardPropertyIdTenantsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRouteRouteWithChildren
+  '/dashboard/$propertyId': typeof DashboardPropertyIdRouteRouteWithChildren
   '/_auth/login': typeof AuthLoginRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/dashboard/caretakers/': typeof DashboardCaretakersIndexRoute
+  '/dashboard/$propertyId/': typeof DashboardPropertyIdIndexRoute
   '/dashboard/properties/': typeof DashboardPropertiesIndexRoute
-  '/dashboard/tenants/': typeof DashboardTenantsIndexRoute
-  '/dashboard/properties/$propertyId/': typeof DashboardPropertiesPropertyIdIndexRoute
+  '/dashboard/$propertyId/balances/': typeof DashboardPropertyIdBalancesIndexRoute
+  '/dashboard/$propertyId/bills/': typeof DashboardPropertyIdBillsIndexRoute
+  '/dashboard/$propertyId/caretakers/': typeof DashboardPropertyIdCaretakersIndexRoute
+  '/dashboard/$propertyId/invoices/': typeof DashboardPropertyIdInvoicesIndexRoute
+  '/dashboard/$propertyId/maintenance/': typeof DashboardPropertyIdMaintenanceIndexRoute
+  '/dashboard/$propertyId/payments/': typeof DashboardPropertyIdPaymentsIndexRoute
+  '/dashboard/$propertyId/statements/': typeof DashboardPropertyIdStatementsIndexRoute
+  '/dashboard/$propertyId/tenants/': typeof DashboardPropertyIdTenantsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/dashboard'
+    | '/dashboard/$propertyId'
     | '/login'
     | '/dashboard/'
     | '/api/auth/$'
-    | '/dashboard/caretakers/'
+    | '/dashboard/$propertyId/'
     | '/dashboard/properties/'
-    | '/dashboard/tenants/'
-    | '/dashboard/properties/$propertyId/'
+    | '/dashboard/$propertyId/balances/'
+    | '/dashboard/$propertyId/bills/'
+    | '/dashboard/$propertyId/caretakers/'
+    | '/dashboard/$propertyId/invoices/'
+    | '/dashboard/$propertyId/maintenance/'
+    | '/dashboard/$propertyId/payments/'
+    | '/dashboard/$propertyId/statements/'
+    | '/dashboard/$propertyId/tenants/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/login'
     | '/dashboard'
     | '/api/auth/$'
-    | '/dashboard/caretakers'
+    | '/dashboard/$propertyId'
     | '/dashboard/properties'
-    | '/dashboard/tenants'
-    | '/dashboard/properties/$propertyId'
+    | '/dashboard/$propertyId/balances'
+    | '/dashboard/$propertyId/bills'
+    | '/dashboard/$propertyId/caretakers'
+    | '/dashboard/$propertyId/invoices'
+    | '/dashboard/$propertyId/maintenance'
+    | '/dashboard/$propertyId/payments'
+    | '/dashboard/$propertyId/statements'
+    | '/dashboard/$propertyId/tenants'
   id:
     | '__root__'
     | '/'
     | '/dashboard'
+    | '/dashboard/$propertyId'
     | '/_auth/login'
     | '/dashboard/'
     | '/api/auth/$'
-    | '/dashboard/caretakers/'
+    | '/dashboard/$propertyId/'
     | '/dashboard/properties/'
-    | '/dashboard/tenants/'
-    | '/dashboard/properties/$propertyId/'
+    | '/dashboard/$propertyId/balances/'
+    | '/dashboard/$propertyId/bills/'
+    | '/dashboard/$propertyId/caretakers/'
+    | '/dashboard/$propertyId/invoices/'
+    | '/dashboard/$propertyId/maintenance/'
+    | '/dashboard/$propertyId/payments/'
+    | '/dashboard/$propertyId/statements/'
+    | '/dashboard/$propertyId/tenants/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -173,6 +263,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardIndexRouteImport
       parentRoute: typeof DashboardRouteRoute
     }
+    '/dashboard/$propertyId': {
+      id: '/dashboard/$propertyId'
+      path: '/$propertyId'
+      fullPath: '/dashboard/$propertyId'
+      preLoaderRoute: typeof DashboardPropertyIdRouteRouteImport
+      parentRoute: typeof DashboardRouteRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -180,12 +277,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/dashboard/caretakers/': {
-      id: '/dashboard/caretakers/'
-      path: '/caretakers'
-      fullPath: '/dashboard/caretakers/'
-      preLoaderRoute: typeof DashboardCaretakersIndexRouteImport
-      parentRoute: typeof DashboardRouteRoute
+    '/dashboard/$propertyId/': {
+      id: '/dashboard/$propertyId/'
+      path: '/'
+      fullPath: '/dashboard/$propertyId/'
+      preLoaderRoute: typeof DashboardPropertyIdIndexRouteImport
+      parentRoute: typeof DashboardPropertyIdRouteRoute
     }
     '/dashboard/properties/': {
       id: '/dashboard/properties/'
@@ -194,38 +291,111 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardPropertiesIndexRouteImport
       parentRoute: typeof DashboardRouteRoute
     }
-    '/dashboard/tenants/': {
-      id: '/dashboard/tenants/'
-      path: '/tenants'
-      fullPath: '/dashboard/tenants/'
-      preLoaderRoute: typeof DashboardTenantsIndexRouteImport
-      parentRoute: typeof DashboardRouteRoute
+    '/dashboard/$propertyId/balances/': {
+      id: '/dashboard/$propertyId/balances/'
+      path: '/balances'
+      fullPath: '/dashboard/$propertyId/balances/'
+      preLoaderRoute: typeof DashboardPropertyIdBalancesIndexRouteImport
+      parentRoute: typeof DashboardPropertyIdRouteRoute
     }
-    '/dashboard/properties/$propertyId/': {
-      id: '/dashboard/properties/$propertyId/'
-      path: '/properties/$propertyId'
-      fullPath: '/dashboard/properties/$propertyId/'
-      preLoaderRoute: typeof DashboardPropertiesPropertyIdIndexRouteImport
-      parentRoute: typeof DashboardRouteRoute
+    '/dashboard/$propertyId/bills/': {
+      id: '/dashboard/$propertyId/bills/'
+      path: '/bills'
+      fullPath: '/dashboard/$propertyId/bills/'
+      preLoaderRoute: typeof DashboardPropertyIdBillsIndexRouteImport
+      parentRoute: typeof DashboardPropertyIdRouteRoute
+    }
+    '/dashboard/$propertyId/caretakers/': {
+      id: '/dashboard/$propertyId/caretakers/'
+      path: '/caretakers'
+      fullPath: '/dashboard/$propertyId/caretakers/'
+      preLoaderRoute: typeof DashboardPropertyIdCaretakersIndexRouteImport
+      parentRoute: typeof DashboardPropertyIdRouteRoute
+    }
+    '/dashboard/$propertyId/invoices/': {
+      id: '/dashboard/$propertyId/invoices/'
+      path: '/invoices'
+      fullPath: '/dashboard/$propertyId/invoices/'
+      preLoaderRoute: typeof DashboardPropertyIdInvoicesIndexRouteImport
+      parentRoute: typeof DashboardPropertyIdRouteRoute
+    }
+    '/dashboard/$propertyId/maintenance/': {
+      id: '/dashboard/$propertyId/maintenance/'
+      path: '/maintenance'
+      fullPath: '/dashboard/$propertyId/maintenance/'
+      preLoaderRoute: typeof DashboardPropertyIdMaintenanceIndexRouteImport
+      parentRoute: typeof DashboardPropertyIdRouteRoute
+    }
+    '/dashboard/$propertyId/payments/': {
+      id: '/dashboard/$propertyId/payments/'
+      path: '/payments'
+      fullPath: '/dashboard/$propertyId/payments/'
+      preLoaderRoute: typeof DashboardPropertyIdPaymentsIndexRouteImport
+      parentRoute: typeof DashboardPropertyIdRouteRoute
+    }
+    '/dashboard/$propertyId/statements/': {
+      id: '/dashboard/$propertyId/statements/'
+      path: '/statements'
+      fullPath: '/dashboard/$propertyId/statements/'
+      preLoaderRoute: typeof DashboardPropertyIdStatementsIndexRouteImport
+      parentRoute: typeof DashboardPropertyIdRouteRoute
+    }
+    '/dashboard/$propertyId/tenants/': {
+      id: '/dashboard/$propertyId/tenants/'
+      path: '/tenants'
+      fullPath: '/dashboard/$propertyId/tenants/'
+      preLoaderRoute: typeof DashboardPropertyIdTenantsIndexRouteImport
+      parentRoute: typeof DashboardPropertyIdRouteRoute
     }
   }
 }
 
+interface DashboardPropertyIdRouteRouteChildren {
+  DashboardPropertyIdIndexRoute: typeof DashboardPropertyIdIndexRoute
+  DashboardPropertyIdBalancesIndexRoute: typeof DashboardPropertyIdBalancesIndexRoute
+  DashboardPropertyIdBillsIndexRoute: typeof DashboardPropertyIdBillsIndexRoute
+  DashboardPropertyIdCaretakersIndexRoute: typeof DashboardPropertyIdCaretakersIndexRoute
+  DashboardPropertyIdInvoicesIndexRoute: typeof DashboardPropertyIdInvoicesIndexRoute
+  DashboardPropertyIdMaintenanceIndexRoute: typeof DashboardPropertyIdMaintenanceIndexRoute
+  DashboardPropertyIdPaymentsIndexRoute: typeof DashboardPropertyIdPaymentsIndexRoute
+  DashboardPropertyIdStatementsIndexRoute: typeof DashboardPropertyIdStatementsIndexRoute
+  DashboardPropertyIdTenantsIndexRoute: typeof DashboardPropertyIdTenantsIndexRoute
+}
+
+const DashboardPropertyIdRouteRouteChildren: DashboardPropertyIdRouteRouteChildren =
+  {
+    DashboardPropertyIdIndexRoute: DashboardPropertyIdIndexRoute,
+    DashboardPropertyIdBalancesIndexRoute:
+      DashboardPropertyIdBalancesIndexRoute,
+    DashboardPropertyIdBillsIndexRoute: DashboardPropertyIdBillsIndexRoute,
+    DashboardPropertyIdCaretakersIndexRoute:
+      DashboardPropertyIdCaretakersIndexRoute,
+    DashboardPropertyIdInvoicesIndexRoute:
+      DashboardPropertyIdInvoicesIndexRoute,
+    DashboardPropertyIdMaintenanceIndexRoute:
+      DashboardPropertyIdMaintenanceIndexRoute,
+    DashboardPropertyIdPaymentsIndexRoute:
+      DashboardPropertyIdPaymentsIndexRoute,
+    DashboardPropertyIdStatementsIndexRoute:
+      DashboardPropertyIdStatementsIndexRoute,
+    DashboardPropertyIdTenantsIndexRoute: DashboardPropertyIdTenantsIndexRoute,
+  }
+
+const DashboardPropertyIdRouteRouteWithChildren =
+  DashboardPropertyIdRouteRoute._addFileChildren(
+    DashboardPropertyIdRouteRouteChildren,
+  )
+
 interface DashboardRouteRouteChildren {
+  DashboardPropertyIdRouteRoute: typeof DashboardPropertyIdRouteRouteWithChildren
   DashboardIndexRoute: typeof DashboardIndexRoute
-  DashboardCaretakersIndexRoute: typeof DashboardCaretakersIndexRoute
   DashboardPropertiesIndexRoute: typeof DashboardPropertiesIndexRoute
-  DashboardTenantsIndexRoute: typeof DashboardTenantsIndexRoute
-  DashboardPropertiesPropertyIdIndexRoute: typeof DashboardPropertiesPropertyIdIndexRoute
 }
 
 const DashboardRouteRouteChildren: DashboardRouteRouteChildren = {
+  DashboardPropertyIdRouteRoute: DashboardPropertyIdRouteRouteWithChildren,
   DashboardIndexRoute: DashboardIndexRoute,
-  DashboardCaretakersIndexRoute: DashboardCaretakersIndexRoute,
   DashboardPropertiesIndexRoute: DashboardPropertiesIndexRoute,
-  DashboardTenantsIndexRoute: DashboardTenantsIndexRoute,
-  DashboardPropertiesPropertyIdIndexRoute:
-    DashboardPropertiesPropertyIdIndexRoute,
 }
 
 const DashboardRouteRouteWithChildren = DashboardRouteRoute._addFileChildren(

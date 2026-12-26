@@ -6,22 +6,31 @@ import {
 	DropletsIcon,
 	LandPlotIcon,
 	LayersIcon,
+	ScaleIcon,
 } from "lucide-react";
 import { useState } from "react";
+import BalanceText from "#/components/balances/balance-text";
 import PropertyCaretakerModal from "#/components/caretakers/property-caretaker";
 import RemoveCaretakerModal from "#/components/caretakers/remove-caretaker";
+import PaymentDetails from "#/components/payment-accounts/payment-details";
 import Search from "#/components/shared/search";
-import RemoveTenantDialog from "#/components/tenants/remove-tenant";
 import { Button } from "#/components/ui/button";
-import AddTenantDialog from "#/components/units/add-tenant";
 import AddUnitDialog from "#/components/units/add-unit";
-import DeleteUnitDialog from "#/components/units/delete-unit";
-import EditUnitDialog from "#/components/units/edit-unit";
-import { propertyQueryOptions } from "#/data/querries";
+import UnitMenu from "#/components/units/unit-menu";
+import {
+	balancesQueryOptions,
+	paymentAccountsQueryOptions,
+	propertyQueryOptions,
+} from "#/data/querries";
+import { getDebtSummary } from "#/lib/balances";
 
-export const Route = createFileRoute("/dashboard/properties/$propertyId/")({
+export const Route = createFileRoute("/dashboard/$propertyId/")({
 	loader: async ({ context, params }) => {
-		await context.queryClient.query(propertyQueryOptions(params.propertyId));
+		await Promise.all([
+			context.queryClient.query(propertyQueryOptions(params.propertyId)),
+			context.queryClient.query(balancesQueryOptions(params.propertyId)),
+			context.queryClient.query(paymentAccountsQueryOptions(params.propertyId)),
+		]);
 	},
 	errorComponent: PropertyDetailsError,
 	component: PropertyDetailsPage,
@@ -64,6 +73,10 @@ function getTenantLabel(unit: {
 function PropertyDetailsPage() {
 	const { propertyId } = Route.useParams();
 	const { data: property } = useSuspenseQuery(propertyQueryOptions(propertyId));
+	const { data: balances } = useSuspenseQuery(balancesQueryOptions(propertyId));
+	const { data: accounts } = useSuspenseQuery(
+		paymentAccountsQueryOptions(propertyId),
+	);
 	const [query, setQuery] = useState("");
 	const imageSrc = property.imageUrl || "/no-propertyfound.png";
 
@@ -147,8 +160,18 @@ function PropertyDetailsPage() {
 								: "—"
 						}
 					/>
+					<Link
+						to="/dashboard/$propertyId/balances"
+						params={{ propertyId }}
+						className="flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"
+					>
+						<ScaleIcon className="size-3.5 text-muted-foreground" />
+						{getDebtSummary(balances).text}
+					</Link>
 				</div>
 			</section>
+
+			<PaymentDetails propertyId={property.id} accounts={accounts} />
 
 			<section className="flex flex-col gap-3">
 				<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -179,7 +202,7 @@ function PropertyDetailsPage() {
 					</div>
 				) : (
 					<div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
-						<table className="w-full min-w-[720px] text-sm">
+						<table className="w-full min-w-[820px] text-sm">
 							<thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
 								<tr>
 									<th className="px-3 py-2 font-medium">Image</th>
@@ -188,12 +211,17 @@ function PropertyDetailsPage() {
 									<th className="px-3 py-2 font-medium">Size</th>
 									<th className="px-3 py-2 font-medium">Deposit</th>
 									<th className="px-3 py-2 font-medium">Rent</th>
+									<th className="px-3 py-2 font-medium">Balance</th>
 									<th className="px-3 py-2 text-right font-medium">Actions</th>
 								</tr>
 							</thead>
 							<tbody>
 								{filteredUnits.map((unit) => {
 									const unitImage = unit.imageUrl || "/empty-unit.jpg";
+									// Of whoever lives there now, not of earlier tenants
+									const tenantBalance = balances.find(
+										(item) => item.tenantId === unit.tenant?.id,
+									);
 
 									return (
 										<tr key={unit.id} className="border-b last:border-0">
@@ -215,27 +243,15 @@ function PropertyDetailsPage() {
 											<td className="px-3 py-2">KSh {unit.deposit}</td>
 											<td className="px-3 py-2">KSh {unit.rent}</td>
 											<td className="px-3 py-2">
-												<div className="flex items-center justify-end gap-1">
-													{unit.tenant ? (
-														<RemoveTenantDialog
-															tenant={{
-																id: unit.tenant.id,
-																name: unit.tenant.user?.name ?? "this tenant",
-															}}
-															unit={unit}
-															propertyId={property.id}
-														/>
-													) : (
-														<AddTenantDialog
-															unit={unit}
-															propertyId={property.id}
-														/>
-													)}
-													<EditUnitDialog
-														unit={unit}
-														propertyId={property.id}
-													/>
-													<DeleteUnitDialog unit={unit} />
+												{tenantBalance ? (
+													<BalanceText balance={tenantBalance.balance} />
+												) : (
+													"—"
+												)}
+											</td>
+											<td className="px-3 py-2">
+												<div className="flex justify-end">
+													<UnitMenu unit={unit} />
 												</div>
 											</td>
 										</tr>

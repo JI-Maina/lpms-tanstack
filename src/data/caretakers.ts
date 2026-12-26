@@ -10,6 +10,7 @@ import {
 	removeCaretakerSchema,
 	updateCaretakerSchema,
 } from "#/lib/schemas/caretaker";
+import { propertyScopeSchema } from "#/lib/schemas/property";
 import { authFnMiddleware } from "#/middlewares/auth";
 import {
 	assertEmailAvailable,
@@ -56,10 +57,12 @@ async function fillPropertyCaretaker(
 	}
 }
 
-// Caretakers the signed-in user created, with the properties they look after
+// Caretakers the signed-in user created, with the properties they look after.
+// With a property, only the one looking after it
 export const getCaretakers = createServerFn({ method: "GET" })
 	.middleware([authFnMiddleware])
-	.handler(async ({ context }) => {
+	.validator(propertyScopeSchema)
+	.handler(async ({ data, context }) => {
 		const ownerId = context.session.user.id;
 
 		const [caretakers, assignedProperties] = await Promise.all([
@@ -89,12 +92,18 @@ export const getCaretakers = createServerFn({ method: "GET" })
 		]);
 
 		// property.caretakerId points to the user, not to the caretaker record
-		return caretakers.map(({ userId, ...details }) => ({
-			...details,
-			properties: assignedProperties
-				.filter((item) => item.caretakerId === userId)
-				.map(({ id, name }) => ({ id, name })),
-		}));
+		return caretakers
+			.map(({ userId, ...details }) => ({
+				...details,
+				properties: assignedProperties
+					.filter((item) => item.caretakerId === userId)
+					.map(({ id, name }) => ({ id, name })),
+			}))
+			.filter(
+				({ properties }) =>
+					!data.propertyId ||
+					properties.some(({ id }) => id === data.propertyId),
+			);
 	});
 
 export const createCaretaker = createServerFn({ method: "POST" })

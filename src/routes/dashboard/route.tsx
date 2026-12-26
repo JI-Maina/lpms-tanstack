@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import SelectProperty from "#/components/shared/select-property";
 import { AppSidebar } from "#/components/sidebar/app-sidebar";
 import {
 	Breadcrumb,
@@ -15,6 +16,7 @@ import {
 	SidebarTrigger,
 } from "#/components/ui/sidebar";
 import { propertiesQueryOptions } from "#/data/querries";
+import { useCurrentProperty } from "#/hooks/use-current-property";
 import { getSession } from "#/lib/auth.functions";
 
 export const Route = createFileRoute("/dashboard")({
@@ -36,10 +38,13 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 function RouteComponent() {
+	const property = useCurrentProperty();
+
 	return (
 		<SidebarProvider>
-			<AppSidebar />
-			<SidebarInset>
+			<AppSidebar propertyId={property?.id} />
+			{/* min-w-0 lets wide tables scroll instead of stretching the page */}
+			<SidebarInset className="min-w-0">
 				<header className="flex h-16 shrink-0 items-center justify-between gap-2 px-4">
 					<div className="flex items-center gap-2">
 						<SidebarTrigger className="-ml-1" />
@@ -61,6 +66,7 @@ function RouteComponent() {
 							</BreadcrumbList>
 						</Breadcrumb> */}
 					</div>
+					{property ? <SelectProperty value={property.id} /> : null}
 				</header>
 
 				<div className="">

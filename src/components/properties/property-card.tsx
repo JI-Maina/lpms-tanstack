@@ -5,6 +5,8 @@ import {
 	DropletsIcon,
 	LandPlotIcon,
 	LayersIcon,
+	ScaleIcon,
+	WalletIcon,
 } from "lucide-react";
 import {
 	Card,
@@ -15,14 +17,21 @@ import {
 	CardTitle,
 } from "#/components/ui/card";
 import type { Property } from "#/db/schema/properties";
+import { getDebtSummary, type TenantBalance } from "#/lib/balances";
+import { getAccountSummary, type PaymentAccount } from "#/lib/payment-accounts";
+import { cn } from "#/lib/utils";
 import DeletePropertyDialog from "./delete-property";
 import EditPropertyDialog from "./edit-property";
 
 type Props = {
 	property: Property & { units: number };
+	balances: TenantBalance[];
+	accounts: PaymentAccount[];
 };
 
-export default function PropertyCard({ property }: Props) {
+export default function PropertyCard({ property, balances, accounts }: Props) {
+	const debt = getDebtSummary(balances);
+
 	return (
 		<Card className="relative gap-0 py-0 transition-shadow hover:shadow-md hover:ring-primary/40 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
 			<div className="relative h-32 w-full overflow-hidden bg-accent">
@@ -46,7 +55,7 @@ export default function PropertyCard({ property }: Props) {
 				<CardTitle className="truncate text-lg font-semibold">
 					{/* The link covers the whole card, so clicking anywhere opens it */}
 					<Link
-						to="/dashboard/properties/$propertyId"
+						to="/dashboard/$propertyId"
 						params={{ propertyId: property.id }}
 						className="outline-none after:absolute after:inset-0"
 					>
@@ -79,6 +88,28 @@ export default function PropertyCard({ property }: Props) {
 						property.waterRatePerUnit ? `KSh ${property.waterRatePerUnit}` : "—"
 					}
 				/>
+				<p
+					className={cn(
+						"col-span-3 flex items-center gap-1.5",
+						debt.hasDebt
+							? "font-medium text-destructive"
+							: "text-muted-foreground",
+					)}
+				>
+					<ScaleIcon className="size-3.5 shrink-0" />
+					{debt.text}
+				</p>
+				<p className="col-span-3 flex min-w-0 items-center gap-1.5 text-muted-foreground">
+					<WalletIcon className="size-3.5 shrink-0" />
+					<span className="truncate">
+						{accounts.length > 0
+							? getAccountSummary(accounts[0])
+							: "No payment details"}
+					</span>
+					{accounts.length > 1 && (
+						<span className="shrink-0">+{accounts.length - 1} more</span>
+					)}
+				</p>
 			</CardContent>
 
 			<CardFooter className="justify-between py-2">

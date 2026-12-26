@@ -1,15 +1,21 @@
 import { Link } from "@tanstack/react-router";
 import {
 	BotIcon,
+	Building2Icon,
+	FileTextIcon,
 	FrameIcon,
+	LayoutDashboardIcon,
 	LifeBuoyIcon,
 	MapIcon,
-	PersonIcon,
 	PieChartIcon,
+	ReceiptTextIcon,
+	ScaleIcon,
+	ScrollTextIcon,
 	SendIcon,
-	Settings2Icon,
-	TerminalSquareIcon,
+	UserCogIcon,
 	UsersIcon,
+	WalletIcon,
+	WrenchIcon,
 } from "lucide-react";
 import type * as React from "react";
 
@@ -34,7 +40,8 @@ const data = {
 		{
 			title: "Dashboard",
 			url: "/dashboard",
-			icon: <TerminalSquareIcon />,
+			exact: true,
+			icon: <LayoutDashboardIcon />,
 			isActive: true,
 			items: [
 				// {
@@ -55,24 +62,6 @@ const data = {
 			title: "Properties",
 			url: "/dashboard/properties",
 			icon: <BotIcon />,
-			items: [],
-		},
-		{
-			title: "Tenants",
-			url: "/dashboard/tenants",
-			icon: <UsersIcon />,
-			items: [],
-		},
-		{
-			title: "Caretakers",
-			url: "/dashboard/caretakers",
-			icon: <PersonIcon />,
-			items: [],
-		},
-		{
-			title: "Settings",
-			url: "#",
-			icon: <Settings2Icon />,
 			items: [],
 		},
 	],
@@ -107,7 +96,26 @@ const data = {
 	],
 };
 
-export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+function getPropertyNav(propertyId: string) {
+	const url = `/dashboard/${propertyId}`;
+
+	return [
+		{ title: "Overview", url, exact: true, icon: <Building2Icon /> },
+		{ title: "Tenants", url: `${url}/tenants`, icon: <UsersIcon /> },
+		{ title: "Caretakers", url: `${url}/caretakers`, icon: <UserCogIcon /> },
+		{ title: "Maintenance", url: `${url}/maintenance`, icon: <WrenchIcon /> },
+		{ title: "Bills", url: `${url}/bills`, icon: <ReceiptTextIcon /> },
+		{ title: "Invoices", url: `${url}/invoices`, icon: <ScrollTextIcon /> },
+		{ title: "Payments", url: `${url}/payments`, icon: <WalletIcon /> },
+		{ title: "Balances", url: `${url}/balances`, icon: <ScaleIcon /> },
+		{ title: "Statements", url: `${url}/statements`, icon: <FileTextIcon /> },
+	];
+}
+
+export function AppSidebar({
+	propertyId,
+	...props
+}: React.ComponentProps<typeof Sidebar> & { propertyId?: string }) {
 	const { data: session } = useSession();
 	const user = session?.user;
 
@@ -134,6 +142,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 			</SidebarHeader>
 			<SidebarContent>
 				<NavMain items={data.navMain} />
+				{propertyId ? <NavMain items={getPropertyNav(propertyId)} /> : null}
 				{/* <NavProjects projects={data.projects} /> */}
 				<NavSecondary items={data.navSecondary} className="mt-auto" />
 			</SidebarContent>

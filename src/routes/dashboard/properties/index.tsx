@@ -6,14 +6,27 @@ import AddPropertyDialog from "#/components/properties/add-property";
 import PropertyCard from "#/components/properties/property-card";
 import PageHeader from "#/components/shared/page-header";
 import Search from "#/components/shared/search";
-import { propertiesQueryOptions } from "#/data/querries";
+import {
+	balancesQueryOptions,
+	paymentAccountsQueryOptions,
+	propertiesQueryOptions,
+} from "#/data/querries";
 
 export const Route = createFileRoute("/dashboard/properties/")({
+	loader: async ({ context }) => {
+		await Promise.all([
+			context.queryClient.query(propertiesQueryOptions),
+			context.queryClient.query(balancesQueryOptions()),
+			context.queryClient.query(paymentAccountsQueryOptions()),
+		]);
+	},
 	component: PropertiesPage,
 });
 
 function PropertiesPage() {
 	const { data: properties } = useSuspenseQuery(propertiesQueryOptions);
+	const { data: balances } = useSuspenseQuery(balancesQueryOptions());
+	const { data: accounts } = useSuspenseQuery(paymentAccountsQueryOptions());
 	const [query, setQuery] = useState("");
 
 	const filteredProperties = useMemo(() => {
@@ -66,7 +79,16 @@ function PropertiesPage() {
 			) : (
 				<div className="grid grid-cols-1 gap-5 md:grid-cols-2">
 					{filteredProperties.map((property) => (
-						<PropertyCard key={property.id} property={property} />
+						<PropertyCard
+							key={property.id}
+							property={property}
+							balances={balances.filter(
+								(item) => item.property.id === property.id,
+							)}
+							accounts={accounts.filter(
+								(account) => account.propertyId === property.id,
+							)}
+						/>
 					))}
 				</div>
 			)}

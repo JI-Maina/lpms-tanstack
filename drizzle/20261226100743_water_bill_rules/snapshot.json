@@ -1,0 +1,340 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "76549d11-99c9-471a-b7dd-cf79abbee0fd",
+  "prevIds": [
+    "50c12521-a7cb-41bf-b922-0ddba8848a11"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bill",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.bill.tenant_id",
+        "n|col|public.bill.tenant_id",
+        "e|col|public.bill.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.bill",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "meter_reading",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.meter_reading.tenant_id",
+        "n|col|public.meter_reading.tenant_id",
+        "e|col|public.meter_reading.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.meter_reading",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "meter_reading",
+        "water_rate"
+      ],
+      "writes": [
+        "s|col|public.meter_reading.water_rate",
+        "n|col|public.meter_reading.water_rate",
+        "e|col|public.meter_reading.water_rate"
+      ],
+      "reads": [
+        "n|tbl|public.meter_reading",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "bill"
+      ],
+      "writes": [
+        "s|uq|public.bill.bill_meterReadingId_unique",
+        "n|uq|public.bill.bill_meterReadingId_unique",
+        "e|uq|public.bill.bill_meterReadingId_unique",
+        "n|con|public.bill.bill_meterReadingId_unique",
+        "n|rel|public.bill_meterReadingId_unique"
+      ],
+      "reads": [
+        "n|tbl|public.bill",
+        "n|sch|public",
+        "n|col|public.bill.meter_reading_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bill",
+        "bill_tenantId_idx"
+      ],
+      "writes": [
+        "s|idx|public.bill_tenantId_idx",
+        "n|idx|public.bill_tenantId_idx",
+        "e|idx|public.bill_tenantId_idx",
+        "n|rel|public.bill_tenantId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.bill",
+        "n|sch|public",
+        "n|col|public.bill.tenant_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bill"
+      ],
+      "writes": [
+        "s|fk|public.bill.bill_tenant_id_tenant_id_fkey",
+        "n|fk|public.bill.bill_tenant_id_tenant_id_fkey",
+        "e|fk|public.bill.bill_tenant_id_tenant_id_fkey",
+        "n|con|public.bill.bill_tenant_id_tenant_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bill",
+        "n|sch|public",
+        "n|tbl|public.tenant",
+        "n|sch|public",
+        "n|col|public.bill.tenant_id",
+        "n|col|public.tenant.id",
+        "e|uniqueness|public.tenant.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meter_reading"
+      ],
+      "writes": [
+        "s|fk|public.meter_reading.meter_reading_tenant_id_tenant_id_fkey",
+        "n|fk|public.meter_reading.meter_reading_tenant_id_tenant_id_fkey",
+        "e|fk|public.meter_reading.meter_reading_tenant_id_tenant_id_fkey",
+        "n|con|public.meter_reading.meter_reading_tenant_id_tenant_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meter_reading",
+        "n|sch|public",
+        "n|tbl|public.tenant",
+        "n|sch|public",
+        "n|col|public.meter_reading.tenant_id",
+        "n|col|public.tenant.id",
+        "e|uniqueness|public.tenant.id"
+      ]
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bill"
+      ],
+      "writes": [
+        "s|fk|public.bill.bill_meter_reading_id_meter_reading_id_fkey",
+        "n|fk|public.bill.bill_meter_reading_id_meter_reading_id_fkey",
+        "e|fk|public.bill.bill_meter_reading_id_meter_reading_id_fkey",
+        "n|con|public.bill.bill_meter_reading_id_meter_reading_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bill",
+        "n|sch|public",
+        "n|tbl|public.meter_reading",
+        "n|sch|public",
+        "n|col|public.bill.meter_reading_id",
+        "n|col|public.meter_reading.id",
+        "e|uniqueness|public.meter_reading.id"
+      ],
+      "sqlHash": "9d5b6a39c2d82463"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "invoice_bill"
+      ],
+      "writes": [
+        "s|fk|public.invoice_bill.invoice_bill_bill_id_bill_id_fkey",
+        "n|fk|public.invoice_bill.invoice_bill_bill_id_bill_id_fkey",
+        "e|fk|public.invoice_bill.invoice_bill_bill_id_bill_id_fkey",
+        "n|con|public.invoice_bill.invoice_bill_bill_id_bill_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.invoice_bill",
+        "n|sch|public",
+        "n|tbl|public.bill",
+        "n|sch|public",
+        "n|col|public.invoice_bill.bill_id",
+        "n|col|public.bill.id",
+        "e|uniqueness|public.bill.id"
+      ],
+      "sqlHash": "d8e349851307b351"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill",
+        "name": "tenant_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meter_reading",
+        "name": "tenant_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meter_reading",
+        "name": "water_rate",
+        "type": "numeric(10,2)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill",
+        "name": "bill_tenantId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "tenant_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill",
+        "name": "bill_tenant_id_tenant_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "tenant_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tenant",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meter_reading",
+        "name": "meter_reading_tenant_id_tenant_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "tenant_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tenant",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bill",
+        "name": "bill_meterReadingId_unique",
+        "nameExplicit": true,
+        "columns": [
+          "meter_reading_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"bill\",\"bill_meter_reading_id_meter_reading_id_fkey\"]",
+      "set": {
+        "onDelete": "CASCADE"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"invoice_bill\",\"invoice_bill_bill_id_bill_id_fkey\"]",
+      "set": {
+        "onDelete": "NO ACTION"
+      }
+    }
+  ]
+}

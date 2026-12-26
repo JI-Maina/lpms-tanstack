@@ -1,5 +1,6 @@
-import type { Property } from "#/db/schema/properties";
-
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
+import { propertiesQueryOptions } from "#/data/querries";
 import {
 	Select,
 	SelectContent,
@@ -8,27 +9,27 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 
-type SelectProps = {
-	properties: Property[];
-	value?: string;
-	onChange: (value: string) => void;
-	compact?: boolean;
-};
+// Switches the dashboard to another property
+const SelectProperty = ({ value }: { value: string }) => {
+	const { data: properties } = useSuspenseQuery(propertiesQueryOptions);
+	const { propertyId } = useParams({ strict: false });
+	const pathname = useLocation({ select: (location) => location.pathname });
+	const navigate = useNavigate();
 
-const SelectProperty = ({
-	properties,
-	value,
-	onChange,
-	compact = false,
-}: SelectProps) => {
-	const select = (
-		<Select
-			onValueChange={onChange}
-			value={value}
-			defaultValue={value ? undefined : properties[0]?.id}
-		>
+	function handleChange(newId: string) {
+		// Stay on the same page, but for the new property
+		navigate({
+			to: propertyId
+				? pathname.replace(propertyId, newId)
+				: `/dashboard/${newId}`,
+		});
+	}
+
+	return (
+		<Select value={value} onValueChange={handleChange}>
 			<SelectTrigger
-				className={compact ? "w-[220px] bg-background" : "w-full bg-background"}
+				aria-label="Property"
+				className="w-48 bg-background sm:w-56"
 			>
 				<SelectValue placeholder="Select a property" />
 			</SelectTrigger>
@@ -41,17 +42,6 @@ const SelectProperty = ({
 				))}
 			</SelectContent>
 		</Select>
-	);
-
-	if (compact) {
-		return select;
-	}
-
-	return (
-		<div className="flex w-full flex-col justify-center gap-2 rounded-md border bg-background/95 p-3 shadow-sm md:w-64">
-			<p className="text-sm font-medium">Filter property</p>
-			{select}
-		</div>
 	);
 };
 

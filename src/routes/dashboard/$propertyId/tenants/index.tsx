@@ -2,22 +2,28 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { UsersIcon } from "lucide-react";
 import { useState } from "react";
+import AllPropertiesButton from "#/components/shared/all-properties-button";
 import PageHeader from "#/components/shared/page-header";
 import Search from "#/components/shared/search";
 import CreateTenantDialog from "#/components/tenants/create-tenant-dialog";
 import EditTenantDialog from "#/components/tenants/edit-tenant";
 import RemoveTenantDialog from "#/components/tenants/remove-tenant";
 import { tenantsQueryOptions } from "#/data/querries";
+import { usePropertyScope } from "#/hooks/use-property-scope";
 
-export const Route = createFileRoute("/dashboard/tenants/")({
-	loader: async ({ context }) => {
-		await context.queryClient.query(tenantsQueryOptions);
+export const Route = createFileRoute("/dashboard/$propertyId/tenants/")({
+	loaderDeps: ({ search }) => ({ all: search.all }),
+	loader: async ({ context, params, deps }) => {
+		const scopeId = deps.all ? undefined : params.propertyId;
+		await context.queryClient.query(tenantsQueryOptions(scopeId));
 	},
 	component: TenantsPage,
 });
 
 function TenantsPage() {
-	const { data: tenants } = useSuspenseQuery(tenantsQueryOptions);
+	const navigate = Route.useNavigate();
+	const { all, scopeId, scopeLabel } = usePropertyScope();
+	const { data: tenants } = useSuspenseQuery(tenantsQueryOptions(scopeId));
 	const [query, setQuery] = useState("");
 
 	const normalizedQuery = query.trim().toLowerCase();
@@ -39,16 +45,20 @@ function TenantsPage() {
 		<main className="flex flex-col gap-6 px-4 py-6 md:px-6">
 			<PageHeader
 				title="Tenants"
-				description={
+				description={`${scopeLabel} · ${
 					tenants.length === 1 ? "1 tenant" : `${tenants.length} tenants`
-				}
+				}`}
 			>
+				<AllPropertiesButton />
 				<Search
 					value={query}
 					onChange={setQuery}
 					placeholder="Search tenants"
 				/>
-				<CreateTenantDialog />
+				{/* A new tenant has no unit yet, so they only show under all properties */}
+				<CreateTenantDialog
+					onCreated={() => navigate({ search: { all: true } })}
+				/>
 			</PageHeader>
 
 			{tenants.length <= 0 ? (
@@ -56,7 +66,9 @@ function TenantsPage() {
 					<UsersIcon className="mb-3 size-8 text-muted-foreground" />
 					<p className="font-medium">No tenants yet</p>
 					<p className="text-sm text-muted-foreground">
-						Create your first tenant to get started.
+						{all
+							? "Create your first tenant to get started."
+							: "Add tenants to this property's units from its overview."}
 					</p>
 				</div>
 			) : filteredTenants.length <= 0 ? (
@@ -101,7 +113,7 @@ function TenantsPage() {
 									<td className="px-3 py-2">
 										{tenant.property ? (
 											<Link
-												to="/dashboard/properties/$propertyId"
+												to="/dashboard/$propertyId"
 												params={{ propertyId: tenant.property.id }}
 												className="underline-offset-4 hover:underline"
 											>

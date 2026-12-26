@@ -19,7 +19,7 @@ export default function PageHeader({
 				<p className="text-sm text-muted-foreground">{description}</p>
 			</div>
 
-			<div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+			<div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
 				{children}
 			</div>
 		</section>

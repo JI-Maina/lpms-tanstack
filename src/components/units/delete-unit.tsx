@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Trash2Icon } from "lucide-react";
 import { useState } from "react";
-import ActionButton from "#/components/shared/action-button";
+import type { MenuDialogProps } from "#/components/shared/menu-dialog-props";
 import { deleteUnit } from "#/data/units";
 import { Button } from "../ui/button";
 import {
@@ -12,22 +11,23 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-	DialogTrigger,
 } from "../ui/dialog";
 import { FieldError } from "../ui/field";
 
 export default function DeleteUnitDialog({
 	unit,
+	open,
+	onOpenChange,
+	onCloseAutoFocus,
 }: {
 	unit: { id: string; name: string };
-}) {
+} & MenuDialogProps) {
 	const queryClient = useQueryClient();
-	const [open, setOpen] = useState(false);
 	const [isDeleting, setIsDeleting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
 	function handleOpenChange(nextOpen: boolean) {
-		setOpen(nextOpen);
+		onOpenChange(nextOpen);
 		setError(null);
 	}
 
@@ -40,34 +40,34 @@ export default function DeleteUnitDialog({
 			await Promise.all([
 				queryClient.invalidateQueries({ queryKey: ["properties"] }),
 				queryClient.invalidateQueries({ queryKey: ["tenants"] }),
+				queryClient.invalidateQueries({ queryKey: ["maintenance"] }),
+				queryClient.invalidateQueries({ queryKey: ["bills"] }),
+				queryClient.invalidateQueries({ queryKey: ["balances"] }),
 			]);
 		} catch (error) {
 			console.error(error);
-			setError("Could not delete the unit. Please try again.");
+			setError(
+				error instanceof Error
+					? error.message
+					: "Could not delete the unit. Please try again.",
+			);
 			setIsDeleting(false);
 			return;
 		}
 
-		setOpen(false);
+		onOpenChange(false);
 		setIsDeleting(false);
 	}
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogTrigger asChild>
-				<ActionButton
-					icon={Trash2Icon}
-					tooltip={`Delete ${unit.name}`}
-					color="red"
-				/>
-			</DialogTrigger>
-			<DialogContent>
+			<DialogContent onCloseAutoFocus={onCloseAutoFocus}>
 				<DialogHeader>
 					<DialogTitle>Delete Unit</DialogTitle>
 					<DialogDescription>
 						This will permanently delete{" "}
 						<span className="font-medium text-foreground">{unit.name}</span>.
-						This can't be undone.
+						Its maintenance records are kept. This can't be undone.
 					</DialogDescription>
 				</DialogHeader>
 

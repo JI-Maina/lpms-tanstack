@@ -1,57 +1,66 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { UserPlusIcon } from "lucide-react";
 import { useState } from "react";
-import ActionButton from "#/components/shared/action-button";
+import type { MenuDialogProps } from "#/components/shared/menu-dialog-props";
 import SelectPerson from "#/components/shared/select-person";
 import TenantForm from "#/components/tenants/tenant-form";
 import { availableTenantsQueryOptions } from "#/data/querries";
 import { assignTenantToUnit } from "#/data/tenants";
-import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog";
+import { Dialog, DialogContent } from "../ui/dialog";
 
 type Props = {
 	unit: { id: string; name: string };
 	propertyId: string;
 };
 
-export default function AddTenantDialog({ unit, propertyId }: Props) {
-	const [open, setOpen] = useState(false);
+export default function AddTenantDialog({
+	unit,
+	propertyId,
+	open,
+	onOpenChange,
+	onCloseAutoFocus,
+}: Props & MenuDialogProps) {
+	return (
+		<Dialog open={open} onOpenChange={onOpenChange}>
+			<DialogContent
+				className="max-h-[90vh] overflow-y-auto sm:max-w-md"
+				onCloseAutoFocus={onCloseAutoFocus}
+			>
+				<AddTenant
+					unit={unit}
+					propertyId={propertyId}
+					onAdded={() => onOpenChange(false)}
+				/>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+// Inside the dialog's content, so it starts from the list each time it opens
+function AddTenant({
+	unit,
+	propertyId,
+	onAdded,
+}: Props & { onAdded: () => void }) {
 	const [isCreating, setIsCreating] = useState(false);
 
-	function handleOpenChange(nextOpen: boolean) {
-		setOpen(nextOpen);
-
-		if (nextOpen) {
-			setIsCreating(false);
-		}
+	if (isCreating) {
+		return (
+			<TenantForm
+				unit={unit}
+				propertyId={propertyId}
+				onCancel={() => setIsCreating(false)}
+				onSaved={onAdded}
+			/>
+		);
 	}
 
 	return (
-		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogTrigger asChild>
-				<ActionButton
-					icon={UserPlusIcon}
-					tooltip={`Add tenant to ${unit.name}`}
-					color="green"
-				/>
-			</DialogTrigger>
-			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
-				{isCreating ? (
-					<TenantForm
-						unit={unit}
-						propertyId={propertyId}
-						onCancel={() => setIsCreating(false)}
-						onSaved={() => setOpen(false)}
-					/>
-				) : (
-					<SelectTenant
-						unit={unit}
-						propertyId={propertyId}
-						onCreateNew={() => setIsCreating(true)}
-						onAdded={() => setOpen(false)}
-					/>
-				)}
-			</DialogContent>
-		</Dialog>
+		<SelectTenant
+			unit={unit}
+			propertyId={propertyId}
+			onCreateNew={() => setIsCreating(true)}
+			onAdded={onAdded}
+		/>
 	);
 }
 
@@ -75,6 +84,7 @@ function SelectTenant({
 				queryKey: ["properties", propertyId],
 			}),
 			queryClient.invalidateQueries({ queryKey: ["tenants"] }),
+			queryClient.invalidateQueries({ queryKey: ["balances"] }),
 		]);
 		onAdded();
 	}

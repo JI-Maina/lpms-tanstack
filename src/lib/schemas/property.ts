@@ -35,4 +35,9 @@ export const createPropertySchema = z.object({
     ),
 });
 
+// Without a property, lists cover all of the user's properties
+export const propertyScopeSchema = z.object({
+  propertyId: z.string().min(1).optional(),
+});
+
 export type PropertyInput = z.infer<typeof createPropertySchema>;

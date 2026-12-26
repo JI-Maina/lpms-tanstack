@@ -1,0 +1,307 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "39155b15-40f6-40d1-9216-384363ac245d",
+  "prevIds": [
+    "cced4e56-3acb-4796-b181-9834f876684b"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "maintenance_status"
+      ],
+      "writes": [
+        "s|enum|public.maintenance_status",
+        "n|enum|public.maintenance_status",
+        "e|enum|public.maintenance_status",
+        "n|type|public.maintenance_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "maintenance",
+        "property_id"
+      ],
+      "writes": [
+        "s|col|public.maintenance.property_id",
+        "n|col|public.maintenance.property_id",
+        "e|col|public.maintenance.property_id"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "maintenance",
+        "deleted_unit_name"
+      ],
+      "writes": [
+        "s|col|public.maintenance.deleted_unit_name",
+        "n|col|public.maintenance.deleted_unit_name",
+        "e|col|public.maintenance.deleted_unit_name"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "maintenance",
+        "fee"
+      ],
+      "writes": [
+        "s|colprop|public.maintenance.fee.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance",
+        "n|sch|public",
+        "n|col|public.maintenance.fee"
+      ],
+      "sqlHash": "0746ea7437516cb7"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "maintenance",
+        "status"
+      ],
+      "writes": [
+        "s|colprop|public.maintenance.status.default",
+        "s|colprop|public.maintenance.status.type"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance",
+        "n|sch|public",
+        "n|col|public.maintenance.status",
+        "n|enum|public.maintenance_status"
+      ],
+      "sqlHash": "e1e4c9d52499061d"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "maintenance",
+        "unit_id"
+      ],
+      "writes": [
+        "s|colprop|public.maintenance.unit_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance",
+        "n|sch|public",
+        "n|col|public.maintenance.unit_id"
+      ],
+      "sqlHash": "71da8ebce508221c"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "maintenance",
+        "maintenance_propertyId_idx"
+      ],
+      "writes": [
+        "s|idx|public.maintenance_propertyId_idx",
+        "n|idx|public.maintenance_propertyId_idx",
+        "e|idx|public.maintenance_propertyId_idx",
+        "n|rel|public.maintenance_propertyId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance",
+        "n|sch|public",
+        "n|col|public.maintenance.property_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "maintenance"
+      ],
+      "writes": [
+        "s|fk|public.maintenance.maintenance_property_id_property_id_fkey",
+        "n|fk|public.maintenance.maintenance_property_id_property_id_fkey",
+        "e|fk|public.maintenance.maintenance_property_id_property_id_fkey",
+        "n|con|public.maintenance.maintenance_property_id_property_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance",
+        "n|sch|public",
+        "n|tbl|public.property",
+        "n|sch|public",
+        "n|col|public.maintenance.property_id",
+        "n|col|public.property.id",
+        "e|uniqueness|public.property.id"
+      ]
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "maintenance"
+      ],
+      "writes": [
+        "s|fk|public.maintenance.maintenance_unit_id_unit_id_fkey",
+        "n|fk|public.maintenance.maintenance_unit_id_unit_id_fkey",
+        "e|fk|public.maintenance.maintenance_unit_id_unit_id_fkey",
+        "n|con|public.maintenance.maintenance_unit_id_unit_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance",
+        "n|sch|public",
+        "n|tbl|public.unit",
+        "n|sch|public",
+        "n|col|public.maintenance.unit_id",
+        "n|col|public.unit.id",
+        "e|uniqueness|public.unit.id"
+      ],
+      "sqlHash": "4c15137024236b6a"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "maintenance_status",
+        "values": [
+          "pending",
+          "in_progress",
+          "done"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance",
+        "name": "property_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance",
+        "name": "deleted_unit_name",
+        "type": "varchar(120)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance",
+        "name": "maintenance_propertyId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "property_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance",
+        "name": "maintenance_property_id_property_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "property_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "property",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"maintenance\",\"fee\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"maintenance\",\"status\"]",
+      "set": {
+        "type": "maintenance_status",
+        "typeSchema": "public",
+        "default": "'pending'"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"maintenance\",\"unit_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"maintenance\",\"maintenance_unit_id_unit_id_fkey\"]",
+      "set": {
+        "onDelete": "SET NULL"
+      }
+    }
+  ]
+}
