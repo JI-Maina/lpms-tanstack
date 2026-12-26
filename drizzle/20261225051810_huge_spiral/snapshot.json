@@ -1,0 +1,326 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1982861b-1b58-42ca-aeec-977227107b89",
+  "prevIds": [
+    "e482126f-3877-4fc8-a37c-cf401db40be9"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "property_type"
+      ],
+      "writes": [
+        "s|enum|public.property_type",
+        "n|enum|public.property_type",
+        "e|enum|public.property_type",
+        "n|type|public.property_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "property",
+        "lrl"
+      ],
+      "writes": [
+        "s|col|public.property.lrl",
+        "n|col|public.property.lrl",
+        "e|col|public.property.lrl"
+      ],
+      "reads": [
+        "n|tbl|public.property",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "property",
+        "type"
+      ],
+      "writes": [
+        "s|col|public.property.type",
+        "n|col|public.property.type",
+        "e|col|public.property.type"
+      ],
+      "reads": [
+        "n|tbl|public.property",
+        "n|sch|public",
+        "n|enum|public.property_type"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "property",
+        "floors"
+      ],
+      "writes": [
+        "s|col|public.property.floors",
+        "n|col|public.property.floors",
+        "e|col|public.property.floors"
+      ],
+      "reads": [
+        "n|tbl|public.property",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "property",
+        "units"
+      ],
+      "writes": [
+        "s|col|public.property.units",
+        "n|col|public.property.units",
+        "e|col|public.property.units"
+      ],
+      "reads": [
+        "n|tbl|public.property",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "property",
+        "caretaker_id"
+      ],
+      "writes": [
+        "s|col|public.property.caretaker_id",
+        "n|col|public.property.caretaker_id",
+        "e|col|public.property.caretaker_id"
+      ],
+      "reads": [
+        "n|tbl|public.property",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "property",
+        "image_url"
+      ],
+      "writes": [
+        "s|col|public.property.image_url",
+        "n|col|public.property.image_url",
+        "e|col|public.property.image_url"
+      ],
+      "reads": [
+        "n|tbl|public.property",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "property",
+        "water_rate_per_unit"
+      ],
+      "writes": [
+        "s|col|public.property.water_rate_per_unit",
+        "n|col|public.property.water_rate_per_unit",
+        "e|col|public.property.water_rate_per_unit"
+      ],
+      "reads": [
+        "n|tbl|public.property",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "property"
+      ],
+      "writes": [
+        "s|fk|public.property.property_caretaker_id_user_id_fkey",
+        "n|fk|public.property.property_caretaker_id_user_id_fkey",
+        "e|fk|public.property.property_caretaker_id_user_id_fkey",
+        "n|con|public.property.property_caretaker_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.property",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.property.caretaker_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "property_type",
+        "values": [
+          "apartment",
+          "house",
+          "commercial",
+          "mixed"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "property",
+        "name": "lrl",
+        "type": "varchar(250)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "property",
+        "name": "type",
+        "type": "property_type",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'apartment'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "property",
+        "name": "floors",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "property",
+        "name": "units",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "property",
+        "name": "caretaker_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "property",
+        "name": "image_url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "property",
+        "name": "water_rate_per_unit",
+        "type": "numeric(10,2)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "property",
+        "name": "property_caretaker_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "caretaker_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

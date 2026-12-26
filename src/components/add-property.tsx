@@ -2,6 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { createProperty, createPropertySchema } from "#/data/properties";
+import { PropertyTextField, PropertyTypeField } from "./property-fields";
 import { Button } from "./ui/button";
 import {
 	Dialog,
@@ -13,8 +14,16 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "./ui/dialog";
-import { Field, FieldError, FieldLabel } from "./ui/field";
-import { Input } from "./ui/input";
+import { FieldError } from "./ui/field";
+
+const emptyProperty = {
+	name: "",
+	lrl: "",
+	type: "apartment" as "apartment" | "house" | "commercial" | "mixed",
+	floors: "",
+	units: "1",
+	waterRatePerUnit: "",
+};
 
 export default function AddPropertyDialog() {
 	const router = useRouter();
@@ -22,7 +31,7 @@ export default function AddPropertyDialog() {
 	const [submitError, setSubmitError] = useState<string | null>(null);
 
 	const form = useForm({
-		defaultValues: { name: "" },
+		defaultValues: emptyProperty,
 		validators: { onSubmit: createPropertySchema },
 		onSubmit: async ({ value }) => {
 			setSubmitError(null);
@@ -54,7 +63,7 @@ export default function AddPropertyDialog() {
 			<DialogTrigger asChild>
 				<Button variant="outline">Add Property</Button>
 			</DialogTrigger>
-			<DialogContent>
+			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
 				<form
 					noValidate
 					className="grid gap-4"
@@ -71,26 +80,46 @@ export default function AddPropertyDialog() {
 					</DialogHeader>
 
 					<form.Field name="name">
-						{(field) => {
-							const isInvalid = !field.state.meta.isValid;
-
-							return (
-								<Field data-invalid={isInvalid}>
-									<FieldLabel htmlFor={field.name}>Name</FieldLabel>
-									<Input
-										id={field.name}
-										name={field.name}
-										value={field.state.value}
-										onBlur={field.handleBlur}
-										onChange={(event) => field.handleChange(event.target.value)}
-										aria-invalid={isInvalid}
-										placeholder="e.g. Sunset Apartments"
-										autoComplete="off"
-									/>
-									<FieldError errors={field.state.meta.errors} />
-								</Field>
-							);
-						}}
+						{(field) => (
+							<PropertyTextField
+								field={field}
+								label="Name"
+								placeholder="e.g. Sunset Apartments"
+							/>
+						)}
+					</form.Field>
+					<form.Field name="lrl">
+						{(field) => (
+							<PropertyTextField
+								field={field}
+								label="Land reference"
+								placeholder="LR number"
+							/>
+						)}
+					</form.Field>
+					<form.Field name="type">
+						{(field) => <PropertyTypeField field={field} />}
+					</form.Field>
+					<div className="grid grid-cols-2 gap-3">
+						<form.Field name="floors">
+							{(field) => (
+								<PropertyTextField field={field} label="Floors" type="number" />
+							)}
+						</form.Field>
+						<form.Field name="units">
+							{(field) => (
+								<PropertyTextField field={field} label="Units" type="number" />
+							)}
+						</form.Field>
+					</div>
+					<form.Field name="waterRatePerUnit">
+						{(field) => (
+							<PropertyTextField
+								field={field}
+								label="Water rate per unit"
+								placeholder="Optional"
+							/>
+						)}
 					</form.Field>
 
 					{submitError && <FieldError>{submitError}</FieldError>}

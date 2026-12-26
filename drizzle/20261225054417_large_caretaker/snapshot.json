@@ -1,0 +1,252 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "4602ac20-7c91-4e55-bee7-441220c2ca29",
+  "prevIds": [
+    "afd8d371-4095-4dbb-a8e6-dd0917aafa27"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "maintenance"
+      ],
+      "writes": [
+        "s|tbl|public.maintenance",
+        "n|tbl|public.maintenance",
+        "e|tbl|public.maintenance",
+        "n|rel|public.maintenance",
+        "n|type|public.maintenance",
+        "n|rel|public.maintenance_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "maintenance",
+        "maintenance_unitId_idx"
+      ],
+      "writes": [
+        "s|idx|public.maintenance_unitId_idx",
+        "n|idx|public.maintenance_unitId_idx",
+        "e|idx|public.maintenance_unitId_idx",
+        "n|rel|public.maintenance_unitId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance",
+        "n|sch|public",
+        "n|col|public.maintenance.unit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "maintenance"
+      ],
+      "writes": [
+        "s|fk|public.maintenance.maintenance_unit_id_unit_id_fkey",
+        "n|fk|public.maintenance.maintenance_unit_id_unit_id_fkey",
+        "e|fk|public.maintenance.maintenance_unit_id_unit_id_fkey",
+        "n|con|public.maintenance.maintenance_unit_id_unit_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance",
+        "n|sch|public",
+        "n|tbl|public.unit",
+        "n|sch|public",
+        "n|col|public.maintenance.unit_id",
+        "n|col|public.unit.id",
+        "e|uniqueness|public.unit.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "maintenance",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance",
+        "name": "type",
+        "type": "varchar(270)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance",
+        "name": "fee",
+        "type": "numeric(10,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance",
+        "name": "date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance",
+        "name": "status",
+        "type": "varchar(20)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance",
+        "name": "unit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance",
+        "name": "maintenance_unitId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "unit_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance",
+        "name": "maintenance_unit_id_unit_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "unit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "unit",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "maintenance",
+        "name": "maintenance_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

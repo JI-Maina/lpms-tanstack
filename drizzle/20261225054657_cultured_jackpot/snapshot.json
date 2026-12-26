@@ -1,0 +1,76 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "9266ce76-47bb-4025-a639-6f4775340edc",
+  "prevIds": [
+    "4602ac20-7c91-4e55-bee7-441220c2ca29"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "maintenance_type"
+      ],
+      "writes": [
+        "s|enum|public.maintenance_type",
+        "n|enum|public.maintenance_type",
+        "e|enum|public.maintenance_type",
+        "n|type|public.maintenance_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "maintenance",
+        "type"
+      ],
+      "writes": [
+        "s|colprop|public.maintenance.type.type",
+        "s|colprop|public.maintenance.type.default"
+      ],
+      "reads": [
+        "n|tbl|public.maintenance",
+        "n|sch|public",
+        "n|col|public.maintenance.type",
+        "n|enum|public.maintenance_type"
+      ],
+      "sqlHash": "b3c644f07f16c2a9"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "maintenance_type",
+        "values": [
+          "plumbing",
+          "electrical",
+          "painting",
+          "carpentry",
+          "cleaning",
+          "pest_control",
+          "appliance",
+          "other"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"maintenance\",\"type\"]",
+      "set": {
+        "type": "maintenance_type",
+        "typeSchema": "public"
+      }
+    }
+  ]
+}

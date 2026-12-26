@@ -83,7 +83,39 @@ body {
   --sidebar-accent: oklch(0.268 0.011 36.5);
   --sidebar-accent-foreground: oklch(0.986 0.002 67.8);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.547 0.021 43.1);
+	--sidebar-ring: oklch(0.547 0.021 43.1);
+}
+
+.landing {
+	--background: hsl(0 0% 4.3%);
+	--foreground: hsl(210 20% 98%);
+	--card: hsl(224 71.4% 6%);
+	--card-foreground: hsl(210 20% 98%);
+	--popover: hsl(224 71.4% 6%);
+	--popover-foreground: hsl(210 20% 98%);
+	--primary: hsl(145 63% 42%);
+	--primary-foreground: hsl(0 0% 5%);
+	--secondary: hsl(215 27.9% 16.9%);
+	--secondary-foreground: hsl(210 20% 98%);
+	--muted: hsl(215 27.9% 16.9%);
+	--muted-foreground: hsl(217.9 10.6% 64.9%);
+	--accent: hsl(215 27.9% 16.9%);
+	--accent-foreground: hsl(210 20% 98%);
+	--destructive: hsl(0 62.8% 46%);
+	--border: hsl(215 27.9% 16.9%);
+	--input: hsl(215 27.9% 16.9%);
+	--ring: hsl(145 63% 42%);
+	color-scheme: dark;
+}
+
+html:has(.landing),
+html:has(.landing) body {
+	scroll-behavior: smooth;
+	background: #0b0b0b;
+}
+
+html:has(.landing) [data-slot="sheet-overlay"] {
+	background: rgb(0 0 0 / 55%);
 }
 
 @theme inline {

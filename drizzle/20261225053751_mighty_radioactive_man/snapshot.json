@@ -1,0 +1,251 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ce7a74ad-7754-42c8-979a-cfa9a0ed377a",
+  "prevIds": [
+    "f5aa23a9-06aa-4fb6-bc1a-ada10db32544"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "unit_type"
+      ],
+      "writes": [
+        "s|enum|public.unit_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "meter_reading"
+      ],
+      "writes": [
+        "s|tbl|public.meter_reading",
+        "n|tbl|public.meter_reading",
+        "e|tbl|public.meter_reading",
+        "n|rel|public.meter_reading",
+        "n|type|public.meter_reading",
+        "n|rel|public.meter_reading_pkey",
+        "n|rel|public.meter_reading_unit_date_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "meter_reading",
+        "meter_reading_unitId_idx"
+      ],
+      "writes": [
+        "s|idx|public.meter_reading_unitId_idx",
+        "n|idx|public.meter_reading_unitId_idx",
+        "e|idx|public.meter_reading_unitId_idx",
+        "n|rel|public.meter_reading_unitId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.meter_reading",
+        "n|sch|public",
+        "n|col|public.meter_reading.unit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "meter_reading"
+      ],
+      "writes": [
+        "s|fk|public.meter_reading.meter_reading_unit_id_unit_id_fkey",
+        "n|fk|public.meter_reading.meter_reading_unit_id_unit_id_fkey",
+        "e|fk|public.meter_reading.meter_reading_unit_id_unit_id_fkey",
+        "n|con|public.meter_reading.meter_reading_unit_id_unit_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.meter_reading",
+        "n|sch|public",
+        "n|tbl|public.unit",
+        "n|sch|public",
+        "n|col|public.meter_reading.unit_id",
+        "n|col|public.unit.id",
+        "e|uniqueness|public.unit.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "meter_reading",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meter_reading",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meter_reading",
+        "name": "reading_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meter_reading",
+        "name": "reading",
+        "type": "numeric(10,3)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meter_reading",
+        "name": "unit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meter_reading",
+        "name": "meter_reading_unitId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "unit_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meter_reading",
+        "name": "meter_reading_unit_id_unit_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "unit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "unit",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meter_reading",
+        "name": "meter_reading_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "meter_reading",
+        "name": "meter_reading_unit_date_unique",
+        "nameExplicit": true,
+        "columns": [
+          "unit_id",
+          "reading_date"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"unit_type\"]",
+      "set": {
+        "values": [
+          "bedsitter",
+          "one_bedroom",
+          "two_bedroom",
+          "three_bedroom",
+          "four_bedroom",
+          "five_bedroom",
+          "six_bedroom",
+          "shop",
+          "office"
+        ]
+      }
+    }
+  ]
+}

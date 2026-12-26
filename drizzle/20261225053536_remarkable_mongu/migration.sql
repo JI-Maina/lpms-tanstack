@@ -1,0 +1,2 @@
+CREATE TYPE "unit_type" AS ENUM('bedsitter', 'one_bedroom', 'two_bedroom', 'three_bedroom', 'shop', 'office');--> statement-breakpoint
+ALTER TABLE "unit" ALTER COLUMN "type" SET DATA TYPE "unit_type" USING "type"::"unit_type";

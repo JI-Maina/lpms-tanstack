@@ -1,0 +1,74 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f5aa23a9-06aa-4fb6-bc1a-ada10db32544",
+  "prevIds": [
+    "3d06b567-85cd-4b27-abdf-8c516abb4dc0"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "unit_type"
+      ],
+      "writes": [
+        "s|enum|public.unit_type",
+        "n|enum|public.unit_type",
+        "e|enum|public.unit_type",
+        "n|type|public.unit_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "unit",
+        "type"
+      ],
+      "writes": [
+        "s|colprop|public.unit.type.type",
+        "s|colprop|public.unit.type.default"
+      ],
+      "reads": [
+        "n|tbl|public.unit",
+        "n|sch|public",
+        "n|col|public.unit.type",
+        "n|enum|public.unit_type"
+      ],
+      "sqlHash": "0f8a345e3d8ee2b0"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "unit_type",
+        "values": [
+          "bedsitter",
+          "one_bedroom",
+          "two_bedroom",
+          "three_bedroom",
+          "shop",
+          "office"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"unit\",\"type\"]",
+      "set": {
+        "type": "unit_type",
+        "typeSchema": "public"
+      }
+    }
+  ]
+}

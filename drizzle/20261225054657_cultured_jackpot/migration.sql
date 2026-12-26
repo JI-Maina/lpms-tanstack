@@ -1,0 +1,2 @@
+CREATE TYPE "maintenance_type" AS ENUM('plumbing', 'electrical', 'painting', 'carpentry', 'cleaning', 'pest_control', 'appliance', 'other');--> statement-breakpoint
+ALTER TABLE "maintenance" ALTER COLUMN "type" SET DATA TYPE "maintenance_type" USING "type"::"maintenance_type";

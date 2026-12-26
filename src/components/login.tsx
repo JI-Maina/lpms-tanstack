@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { Button } from "#/components/ui/button";
 import { authClient } from "#/lib/auth-client";
+import { resolvePostLoginPath } from "#/lib/redirect";
 
 function GoogleIcon(props: ComponentProps<"svg">) {
 	return (
@@ -25,14 +26,17 @@ function GoogleIcon(props: ComponentProps<"svg">) {
 	);
 }
 
-export default function Login() {
+export default function Login({ callbackURL }: { callbackURL?: string }) {
 	return (
 		<Button
 			type="button"
 			variant="outline"
 			className="h-11 w-full max-w-xs gap-3 rounded-xl px-5 shadow-xs hover:shadow-sm"
 			onClick={async () =>
-				await authClient.signIn.social({ provider: "google" })
+				await authClient.signIn.social({
+					provider: "google",
+					callbackURL: resolvePostLoginPath(callbackURL),
+				})
 			}
 		>
 			<GoogleIcon className="size-5" />

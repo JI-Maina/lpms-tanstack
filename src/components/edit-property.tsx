@@ -2,7 +2,12 @@ import { useForm } from "@tanstack/react-form";
 import { useRouter } from "@tanstack/react-router";
 import { PencilIcon } from "lucide-react";
 import { useState } from "react";
-import { createPropertySchema, updateProperty } from "#/data/properties";
+import {
+	createPropertySchema,
+	type propertyTypes,
+	updateProperty,
+} from "#/data/properties";
+import { PropertyTextField, PropertyTypeField } from "./property-fields";
 import { Button } from "./ui/button";
 import {
 	Dialog,
@@ -14,10 +19,17 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "./ui/dialog";
-import { Field, FieldError, FieldLabel } from "./ui/field";
-import { Input } from "./ui/input";
+import { FieldError } from "./ui/field";
 
-type Property = { id: string; name: string };
+type Property = {
+	id: string;
+	name: string;
+	lrl: string;
+	type: (typeof propertyTypes)[number];
+	floors: number | null;
+	units: number;
+	waterRatePerUnit: string | null;
+};
 
 export default function EditPropertyDialog({
 	property,
@@ -37,8 +49,7 @@ export default function EditPropertyDialog({
 					<PencilIcon />
 				</Button>
 			</DialogTrigger>
-			<DialogContent>
-				{/* Mounted only while open, so it always starts from the saved name */}
+			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
 				<EditPropertyForm property={property} onSaved={() => setOpen(false)} />
 			</DialogContent>
 		</Dialog>
@@ -56,13 +67,20 @@ function EditPropertyForm({
 	const [submitError, setSubmitError] = useState<string | null>(null);
 
 	const form = useForm({
-		defaultValues: { name: property.name },
+		defaultValues: {
+			name: property.name,
+			lrl: property.lrl,
+			type: property.type,
+			floors: property.floors?.toString() ?? "",
+			units: property.units.toString(),
+			waterRatePerUnit: property.waterRatePerUnit ?? "",
+		},
 		validators: { onSubmit: createPropertySchema },
 		onSubmit: async ({ value }) => {
 			setSubmitError(null);
 
 			try {
-				await updateProperty({ data: { id: property.id, name: value.name } });
+				await updateProperty({ data: { id: property.id, ...value } });
 			} catch (error) {
 				console.error(error);
 				setSubmitError("Could not save the property. Please try again.");
@@ -85,29 +103,38 @@ function EditPropertyForm({
 		>
 			<DialogHeader>
 				<DialogTitle>Edit Property</DialogTitle>
-				<DialogDescription>Change the name of this property.</DialogDescription>
+				<DialogDescription>Update this property's details.</DialogDescription>
 			</DialogHeader>
 
 			<form.Field name="name">
-				{(field) => {
-					const isInvalid = !field.state.meta.isValid;
-
-					return (
-						<Field data-invalid={isInvalid}>
-							<FieldLabel htmlFor={field.name}>Name</FieldLabel>
-							<Input
-								id={field.name}
-								name={field.name}
-								value={field.state.value}
-								onBlur={field.handleBlur}
-								onChange={(event) => field.handleChange(event.target.value)}
-								aria-invalid={isInvalid}
-								autoComplete="off"
-							/>
-							<FieldError errors={field.state.meta.errors} />
-						</Field>
-					);
-				}}
+				{(field) => <PropertyTextField field={field} label="Name" />}
+			</form.Field>
+			<form.Field name="lrl">
+				{(field) => <PropertyTextField field={field} label="Land reference" />}
+			</form.Field>
+			<form.Field name="type">
+				{(field) => <PropertyTypeField field={field} />}
+			</form.Field>
+			<div className="grid grid-cols-2 gap-3">
+				<form.Field name="floors">
+					{(field) => (
+						<PropertyTextField field={field} label="Floors" type="number" />
+					)}
+				</form.Field>
+				<form.Field name="units">
+					{(field) => (
+						<PropertyTextField field={field} label="Units" type="number" />
+					)}
+				</form.Field>
+			</div>
+			<form.Field name="waterRatePerUnit">
+				{(field) => (
+					<PropertyTextField
+						field={field}
+						label="Water rate per unit"
+						placeholder="Optional"
+					/>
+				)}
 			</form.Field>
 
 			{submitError && <FieldError>{submitError}</FieldError>}
