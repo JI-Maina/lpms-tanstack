@@ -13,11 +13,7 @@ import {
 import { propertyScopeSchema } from "#/lib/schemas/property";
 import { authFnMiddleware, managerFnMiddleware } from "#/middlewares/auth";
 import { getManagedProperty, ownedBy, type SessionUser } from "./access";
-import {
-	assertEmailCanChange,
-	createPersonUser,
-	hasSignedIn,
-} from "./user-checks";
+import { createPersonUser, hasSignedIn, updatePersonUser } from "./user-checks";
 
 // A caretaker's creator is the owner they work for, even when an admin added
 // them. Admins can see and change everyone's
@@ -159,19 +155,13 @@ export const updateCaretaker = createServerFn({ method: "POST" })
 	.validator(updateCaretakerSchema)
 	.handler(async ({ data, context }) => {
 		const found = await getOwnedCaretaker(data.id, context.session.user);
-		await assertEmailCanChange(found, data.email);
+		const { id, ...details } = data;
 
-		await db
-			.update(user)
-			.set({
-				name: data.name,
-				email: data.email,
-				phoneNumber: data.phoneNumber,
-				updatedAt: new Date(),
-			})
-			.where(eq(user.id, found.userId));
+		await db.transaction((tx) =>
+			updatePersonUser(tx, found, details, "caretaker"),
+		);
 
-		return { id: data.id };
+		return { id };
 	});
 
 export const assignCaretakerToProperty = createServerFn({ method: "POST" })

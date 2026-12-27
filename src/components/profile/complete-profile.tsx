@@ -27,23 +27,25 @@ export default function CompleteProfile({
 	const queryClient = useQueryClient();
 	const signOut = useSignOut();
 	const [submitError, setSubmitError] = useState<string | null>(null);
+	const [isOwner, setIsOwner] = useState(false);
+
+	// Loads the user again, which shows the dashboard once nothing is missing
+	async function reloadUser() {
+		await queryClient.invalidateQueries({
+			queryKey: currentUserQueryOptions.queryKey,
+		});
+		await router.invalidate();
+	}
 
 	const form = useForm({
-		defaultValues: {
-			phoneNumber: user.phoneNumber ?? "",
-			isOwner: false,
-		},
-		validators: { onSubmit: profileSchema },
+		defaultValues: { phoneNumber: user.phoneNumber ?? "" },
+		validators: { onSubmit: profileSchema.pick({ phoneNumber: true }) },
 		onSubmit: async ({ value }) => {
 			setSubmitError(null);
 
 			try {
-				await completeProfile({ data: value });
-				// Loads the user again, which then shows the dashboard
-				await queryClient.invalidateQueries({
-					queryKey: currentUserQueryOptions.queryKey,
-				});
-				await router.invalidate();
+				await completeProfile({ data: { ...value, isOwner } });
+				await reloadUser();
 			} catch (error) {
 				console.error(error);
 				setSubmitError(
@@ -55,6 +57,50 @@ export default function CompleteProfile({
 			}
 		},
 	});
+
+	// No role means nobody added this email, so a tenant or caretaker needs their
+	// landlord to fix it, and only an owner should go on to the form
+	if (!user.role && !isOwner) {
+		return (
+			<main className="flex min-h-screen items-center justify-center p-6">
+				<div className="grid w-full max-w-sm gap-5">
+					<div className="space-y-1">
+						<h1 className="text-2xl font-semibold">
+							Your email isn't linked yet
+						</h1>
+						<p className="text-sm text-muted-foreground">
+							Signed in as {user.name}
+						</p>
+					</div>
+
+					<div className="space-y-2 rounded-lg border p-3 text-sm">
+						<p className="font-medium">Are you a tenant or caretaker?</p>
+						<p className="text-muted-foreground">
+							Ask your landlord to check that the email they saved for you is
+							exactly:
+						</p>
+						<p className="font-medium break-all">{user.email}</p>
+					</div>
+
+					<div className="grid gap-2">
+						<Button type="button" onClick={reloadUser}>
+							Check again
+						</Button>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={() => setIsOwner(true)}
+						>
+							I own or manage properties
+						</Button>
+						<Button type="button" variant="ghost" onClick={signOut}>
+							Log out
+						</Button>
+					</div>
+				</div>
+			</main>
+		);
+	}
 
 	return (
 		<main className="flex min-h-screen items-center justify-center p-6">
@@ -73,43 +119,10 @@ export default function CompleteProfile({
 					</p>
 				</div>
 
-				{user.role ? (
-					<p className="text-sm">
-						<span className="text-muted-foreground">Role: </span>
-						{roleLabels[user.role as UserRole]}
-					</p>
-				) : (
-					<form.Field
-						name="isOwner"
-						validators={{
-							onSubmit: ({ value }) =>
-								value ? undefined : { message: "Confirm this to continue" },
-						}}
-					>
-						{(field) => (
-							<div className="grid gap-2">
-								<label className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm font-medium has-checked:border-primary has-checked:bg-primary/5">
-									<input
-										type="checkbox"
-										name={field.name}
-										className="size-4 accent-primary"
-										checked={field.state.value}
-										onBlur={field.handleBlur}
-										onChange={(event) =>
-											field.handleChange(event.target.checked)
-										}
-									/>
-									I own or manage properties
-								</label>
-								<FieldError errors={field.state.meta.errors} />
-								<p className="text-xs text-muted-foreground">
-									Are you a tenant or caretaker? Don't continue here. Ask your
-									landlord to add you with {user.email}, then reload this page.
-								</p>
-							</div>
-						)}
-					</form.Field>
-				)}
+				<p className="text-sm">
+					<span className="text-muted-foreground">Role: </span>
+					{roleLabels[(user.role ?? "owner") as UserRole]}
+				</p>
 
 				<form.Field name="phoneNumber">
 					{(field) => (
@@ -130,6 +143,16 @@ export default function CompleteProfile({
 							<Button type="submit" disabled={isSubmitting}>
 								{isSubmitting ? "Saving..." : "Continue"}
 							</Button>
+							{!user.role && (
+								<Button
+									type="button"
+									variant="outline"
+									disabled={isSubmitting}
+									onClick={() => setIsOwner(false)}
+								>
+									Back
+								</Button>
+							)}
 							<Button
 								type="button"
 								variant="ghost"

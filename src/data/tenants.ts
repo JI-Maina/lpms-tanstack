@@ -18,7 +18,7 @@ import {
 	ownedBy,
 	type SessionUser,
 } from "./access";
-import { assertEmailCanChange, createPersonUser } from "./user-checks";
+import { createPersonUser, updatePersonUser } from "./user-checks";
 
 // The tenants someone can see and edit. The query must join the tenant's unit
 // and its property. A tenant's creator is always the property's owner, even when
@@ -277,8 +277,6 @@ export const updateTenant = createServerFn({ method: "POST" })
 			throw new Error("Tenant not found");
 		}
 
-		await assertEmailCanChange(found, data.email);
-
 		if (data.idNumber) {
 			const [existingId] = await db
 				.select({ id: tenant.id })
@@ -290,18 +288,10 @@ export const updateTenant = createServerFn({ method: "POST" })
 			}
 		}
 
-		const now = new Date();
+		const { name, email, phoneNumber } = data;
 
 		await db.transaction(async (tx) => {
-			await tx
-				.update(user)
-				.set({
-					name: data.name,
-					email: data.email,
-					phoneNumber: data.phoneNumber,
-					updatedAt: now,
-				})
-				.where(eq(user.id, found.userId));
+			await updatePersonUser(tx, found, { name, email, phoneNumber }, "tenant");
 
 			await tx
 				.update(tenant)
@@ -310,7 +300,7 @@ export const updateTenant = createServerFn({ method: "POST" })
 					nokFirstName: data.nokFirstName,
 					nokLastName: data.nokLastName,
 					nokPhoneNo: data.nokPhoneNo,
-					updatedAt: now,
+					updatedAt: new Date(),
 				})
 				.where(eq(tenant.id, data.id));
 		});
